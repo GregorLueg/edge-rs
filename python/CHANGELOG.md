@@ -5,7 +5,7 @@ says which crate version it builds against.
 
 ## 0.2.0
 
-Builds against the `edge-rs` crate at 0.4.1. NEBULA parity is tested against
+Builds against the `edge-rs` crate at 0.4.0. NEBULA parity is tested against
 nebula 1.5.9 on the crate's committed fixtures.
 
 **Features**
