@@ -183,4 +183,6 @@ def nebula_cell_major(
     min_subjects: int = 0,
     shrink_dispersion: bool = True,
     gene_block_size: int = 1000,
+    device: str = "cpu",
 ) -> dict[str, Any]: ...
+def gpu_available() -> bool: ...

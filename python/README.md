@@ -4,23 +4,30 @@
 
 # edge-rs
 
-edgeR's quasi-likelihood pipeline and limma-voom for Python, with the numerics
-in the [`edge-rs`](https://github.com/GregorLueg/edge-rs) Rust crate. No R, no
-rpy2. NumPy in, polars out, and every function named after the R function it
-reproduces.
+edgeR's quasi-likelihood pipeline, limma-voom and NEBULA for Python, with the
+numerics in the [`edge-rs`](https://github.com/GregorLueg/edge-rs) Rust crate.
+No R, no rpy2, and every function named after the R function it reproduces.
+
+Two ways in, each speaking the dialect of its crowd:
+
+- **Bulk and pseudobulk**: NumPy counts in, polars frames out.
+- **Single cell**: an `AnnData` in, a pandas frame out. NEBULA runs straight on
+  the counts layer, optionally on the GPU.
 
 Docs, API reference and vignettes: <https://gregorlueg.github.io/edge-rs/>
 
 ## Install
 
 ```bash
-uv pip install edge-rs
+uv pip install edge-rs              # bulk: NumPy, polars and beartype
+uv pip install 'edge-rs[anndata]'   # plus NEBULA on AnnData
 ```
 
-The runtime dependencies are NumPy, polars and beartype. NEBULA on AnnData
-needs the extra: `uv pip install 'edge-rs[anndata]'`.
+The GPU path is compiled into every wheel. It goes through wgpu (Metal, Vulkan
+or DX12), so there is no CUDA toolkit to install; `edge_rs.gpu_available()`
+says whether this machine has a usable adapter.
 
-## Use
+## Bulk and pseudobulk
 
 ```python
 import edge_rs
@@ -44,7 +51,7 @@ vfit = edge_rs.voom_lm_fit(counts[keep], design, lib_size=lib_size, norm_factors
 edge_rs.top_table(edge_rs.ebayes(vfit), coef="treated")
 ```
 
-If you would rather not carry `lib_size` around, `make_dgelist` bundles counts,
+Would rather not carry `lib_size` around? `make_dgelist` bundles counts,
 library sizes, normalisation factors and annotation. Subsetting it keeps the
 library sizes of the full matrix, as edgeR's `keep.lib.sizes = TRUE` does, and
 every function above takes it in place of the counts:
@@ -58,21 +65,18 @@ edge_rs.top_tags(
 )
 ```
 
-Counts are genes x samples. Single cell tools are the other way round, so
-pseudobulk from [bixverse](https://gregorlueg.github.io/bixverse-rs/) goes in as
-`pb.counts.T`. A design is a NumPy matrix or a polars frame; with a frame, the
-column names become coefficient names and `coef="treated"` works. Everything is
-0-based.
+Counts are genes x samples. Pseudobulk from
+[bixverse](https://gregorlueg.github.io/bixverse-rs/) is the other way round,
+so it goes in as `pb.counts.T`. A design is a NumPy matrix or a polars frame;
+with a frame, the column names become coefficient names and `coef="treated"`
+works. Everything is 0-based. Results are polars frames with snake_case columns
+(`log_fc`, `p_value`, `fdr`, `adj_p_value`).
 
 ## Single cell: NEBULA on AnnData
 
 Donors in a single cell experiment are the replicates, not the cells. NEBULA
 models that with a subject-level random effect, and `edge_rs.nebula` runs it
 straight on an `AnnData`:
-
-```bash
-uv pip install 'edge-rs[anndata]'
-```
 
 ```python
 res = edge_rs.nebula(adata, "donor", "~ condition + age", genes=hvgs)
@@ -86,15 +90,30 @@ over `obs`: numeric columns go in as they are, anything else is treatment coded
 against its first level, so `coef="conditiontreated"` picks the effect. Offsets
 default to the library sizes.
 
-Yes, this one returns a pandas frame, indexed by gene: it's what the scverse
-crowd expects. Columns are `log_fc` (natural log, as NEBULA reports it), `se`,
-`z`, `p_value`, `fdr`, both overdispersions and the convergence flags.
+Yes, this one returns pandas, indexed by gene: it's what the scverse crowd
+expects. Columns are `log_fc` (natural log, as NEBULA reports it), `se`, `z`,
+`p_value`, `fdr`, both overdispersions and the convergence flags.
 
 The layer's CSR is read in place and transposed one block of genes at a time,
 so memory on top of the counts stays at one block. A fit is milliseconds to
 seconds per gene, so pass the HVGs or a candidate set rather than all 30k
-genes. Need data larger than memory? [bixverse](https://gregorlueg.github.io/bixverse-rs/)
-runs the same Rust out of core.
+genes. Need data larger than memory? bixverse runs the same Rust out of core.
+
+### On the GPU
+
+```python
+if edge_rs.gpu_available():
+    res = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs, device="gpu")
+```
+
+`device="gpu"` moves NEBULA's stage two, the penalised fits behind the variance
+components, onto the device. wgpu has no `float64`, so those fits run in
+`float32` and the results land close to the CPU's, not on them. Designs up to
+eight columns. A formula of categoricals only, `"~ condition"` say, runs on the
+CPU regardless: cells share design rows within each donor, the zero counts sum
+from tables, and that beats the device. Under the default NEBULA-LN most genes
+never reach stage two either, so `method="hl"` with a continuous covariate is
+where the device has work to do. Measure on your data before you switch.
 
 ## What's in it
 
@@ -117,22 +136,23 @@ Not exposed yet: the exact test, `glmFit`/`glmLRT`/`glmTreat` and
 
 ## How close to R?
 
-The crate is gated against edgeR 4.8.2, limma 3.66.0 and nebula 1.5.9 on
+The crate is gated against edgeR 4.10.7, limma 3.68.5 and nebula 1.5.9 on
 committed fixtures, and the Python tests run the same fixtures through the
-bindings. The bulk
-vignette reruns the edgeR QL F1000 workflow on GSE60450 and matches R on every
-number it shows.
+bindings. The bulk vignette reruns the edgeR QL F1000 workflow on GSE60450 and
+matches R on every number it shows. The GPU path is checked against the CPU
+path on the same fixture.
 
 ## Vignettes
 
-Two notebooks: bulk DGE on GSE60450, and pseudobulk DGE on the Kang PBMCs with
-bixverse. Each is a jupytext `.py` in `docs/vignettes/` with its executed
-`.ipynb` next to it, and the data download on first use.
+Three notebooks: bulk DGE on GSE60450, pseudobulk DGE on the Kang PBMCs with
+bixverse, and NEBULA on the same PBMCs as an `AnnData`. Each is a jupytext `.py`
+in `docs/vignettes/` with its executed `.ipynb` next to it, and the data
+download on first use.
 
 ```bash
 uv sync --group dev --group vignettes
 uv run maturin develop --release
-uv run python dev/vignettes.py execute             # both
+uv run python dev/vignettes.py execute             # all of them
 uv run python dev/vignettes.py execute pseudobulk  # or by name
 ```
 
@@ -145,4 +165,5 @@ uv run pytest tests -q
 ```
 
 The wheel builds against the crate in the parent directory, so it always tracks
-this checkout.
+this checkout. `maturin develop --no-default-features` builds without the GPU
+path.

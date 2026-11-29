@@ -5,6 +5,8 @@ the layer read, the subject reorder, the formula, the offset alignment and the
 gene-block transpose. Tolerances are the E2E ones.
 """
 
+from typing import Literal
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -39,6 +41,7 @@ def _fit(
     *,
     layer: str | None = "counts",
     gene_block_size: int = 1000,
+    device: Literal["cpu", "gpu"] = "cpu",
 ) -> pd.DataFrame:
     return edge_rs.nebula(
         adata,
@@ -49,6 +52,7 @@ def _fit(
         offset=adata.obs["offset"],
         shrink_dispersion=False,
         gene_block_size=gene_block_size,
+        device=device,
     )
 
 
@@ -81,3 +85,14 @@ def test_nebula_rejects_normalised_counts(sc):
     adata.X = adata.X.multiply(1.0 / 3.0).tocsr().astype(np.float32)
     with pytest.raises(ValueError, match="layer="):
         _fit(adata, layer=None)
+
+
+@pytest.mark.skipif(not edge_rs.gpu_available(), reason="no wgpu adapter")
+def test_nebula_gpu_tracks_cpu(sc):
+    # Stage two runs in float32 on the device. Worst measured relative gap is
+    # 7e-4 (subject overdispersion); 2e-3 leaves headroom across adapters.
+    cpu, gpu = _fit(sc), _fit(sc, device="gpu")
+    assert list(gpu.index) == list(cpu.index)
+    assert_close(gpu["log_fc"], cpu["log_fc"], rel=2e-3, eps=1e-5)
+    for col in ["se", "p_value", "subject_overdispersion", "cell_overdispersion"]:
+        assert_close(gpu[col], cpu[col], rel=2e-3)

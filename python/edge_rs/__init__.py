@@ -22,6 +22,9 @@ NEBULA on an `AnnData`, cells x genes as scanpy keeps them, with the
 
     >>> res = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs)
 
+`device="gpu"` runs its penalised fits on the wgpu device; `gpu_available()`
+says whether this machine has one.
+
 Every function that takes counts also takes a `DgeList` from `make_dgelist`,
 which carries `lib_size` and `norm_factors` and keeps the library sizes of the
 full matrix through a gene subset.
@@ -38,7 +41,7 @@ from edge_rs._core import (
     remove_batch_effect,
 )
 from edge_rs._dgelist import DgeList, make_dgelist
-from edge_rs._edge_rs import EdgeRsError, LinearFit, QLFit
+from edge_rs._edge_rs import EdgeRsError, LinearFit, QLFit, gpu_available
 from edge_rs._edger import QLTest, glm_ql_fit, glm_ql_ftest, top_tags
 from edge_rs._limma import (
     Voom,
@@ -72,6 +75,7 @@ __all__ = [
     "filter_by_expr",
     "glm_ql_fit",
     "glm_ql_ftest",
+    "gpu_available",
     "lm_fit",
     "make_contrasts",
     "make_dgelist",

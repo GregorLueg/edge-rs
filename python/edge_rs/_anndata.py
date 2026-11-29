@@ -138,7 +138,7 @@ def _model_matrix(obs: pd.DataFrame, formula: str) -> tuple[np.ndarray, list[str
 
 @beartype(conf=CONF)
 def _gene_indices(
-    genes: Sequence[str] | np.ndarray | None, var_names: pd.Index
+    genes: Sequence[str] | np.ndarray | pd.Index | None, var_names: pd.Index
 ) -> np.ndarray:
     """0-based `uint32` genes from names or a boolean mask, all when `None`.
 
@@ -174,7 +174,7 @@ def nebula(
     coef: int | str | None = None,
     contrast: np.ndarray | Sequence[float] | None = None,
     layer: str | None = "counts",
-    genes: Sequence[str] | np.ndarray | None = None,
+    genes: Sequence[str] | np.ndarray | pd.Index | None = None,
     offset: np.ndarray | pd.Series | Sequence[float] | None = None,
     method: Literal["ln", "hl"] = "ln",
     cpc: float = 0.005,
@@ -182,6 +182,7 @@ def nebula(
     min_subjects: int = 0,
     shrink_dispersion: bool = True,
     gene_block_size: int = 1000,
+    device: Literal["cpu", "gpu"] = "cpu",
 ) -> pd.DataFrame:
     """NEBULA's negative binomial gamma mixed model, per gene.
 
@@ -213,6 +214,11 @@ def nebula(
             an empirical Bayes prior. Does not change the test.
         gene_block_size: Genes transposed and fitted at a time. Bounds the
             memory on top of the counts.
+        device: ``"gpu"`` runs the penalised fits on the wgpu device (Metal,
+            Vulkan or DX12) in `float32`, so results land close to the CPU
+            path but not on it. A design of categoricals only runs the CPU
+            path anyway, which is faster there. Check
+            `edge_rs.gpu_available()` first.
 
     Returns:
         One row per gene that passed the expression filter, indexed by gene
@@ -225,6 +231,7 @@ def nebula(
     Raises:
         ValueError: On a missing layer or column, non-integral counts, both
             `coef` and `contrast`, a bad offset, or no gene passing the filter.
+        RuntimeError: With ``device="gpu"`` and no usable GPU.
 
     References:
         He et al., Communications Biology 4, 629, 2021.
@@ -233,6 +240,11 @@ def nebula(
         >>> res = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs)
         >>> res.sort_values("p_value").head()
     """
+    if device == "gpu" and not _edge_rs.gpu_available():
+        raise RuntimeError(
+            "No usable GPU: this build lacks the GPU path or wgpu finds no "
+            "adapter (Metal, Vulkan or DX12). Use device='cpu'."
+        )
     x, var_names = _counts(adata, layer)
     terms = _formula_terms(design)
     needed = list(dict.fromkeys([*terms, subject_key]))
@@ -305,6 +317,7 @@ def nebula(
         min_subjects=min_subjects,
         shrink_dispersion=shrink_dispersion,
         gene_block_size=gene_block_size,
+        device=device,
     )
     cols = [
         "log_fc",

@@ -6,9 +6,12 @@
 //! caller's matrix plus one block, and only the block is ever `f64`. The Wald
 //! test and the dispersion shrinkage need every gene, so they run once the
 //! sweep is in, as bixverse's `run_nebula` does.
+//!
+//! With a device, each block's stage two runs on it through
+//! `nebula_sparse_gpu`; the transpose, the test and the shrinkage stay here.
 
 use edge_rs::prelude::*;
-use edge_rs::sc::nebula::{NebulaMethod, NebulaParams, nebula_sparse};
+use edge_rs::sc::nebula::{NebulaFit, NebulaMethod, NebulaParams, nebula_sparse};
 use edge_rs::sc::shrink::{sc_residual_df, shrink_sc_dispersion};
 use edge_rs::sc::test::{ScTested, glm_sc_test};
 use numpy::{Element, IntoPyArray, PyReadonlyArray1, PyReadonlyArray2};
@@ -17,6 +20,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 use crate::core::{opt_slice, rows};
+use crate::gpu::{GpuClient, gpu_client};
 use crate::{EdgeErr, c_slice};
 
 ////////////
@@ -68,6 +72,8 @@ struct Sweep<'a> {
     shrink: bool,
     /// Genes transposed and fitted per block.
     block: usize,
+    /// Fit stage two on the default wgpu device.
+    gpu: bool,
 }
 
 /// The fit for every gene that survived the expression filter.
@@ -334,6 +340,14 @@ fn sweep<T: EdgeFloat, I: Copy + TryInto<usize>>(
     let mut covariance = Vec::new();
     let mut mean_count = Vec::new();
     let mut slot = vec![NO_SLOT; x.n_vars];
+    let client = match s.gpu {
+        true => Some(gpu_client().ok_or_else(|| {
+            EdgeErrors::InvalidArgument(
+                "No wgpu adapter on this machine; use device=\"cpu\".".to_string(),
+            )
+        })?),
+        false => None,
+    };
 
     for block_genes in s.genes.chunks(s.block) {
         for (i, &g) in block_genes.iter().enumerate() {
@@ -345,14 +359,7 @@ fn sweep<T: EdgeFloat, I: Copy + TryInto<usize>>(
         }
         let counts = counts?;
 
-        let fit = match nebula_sparse(
-            &counts,
-            s.subject_run,
-            s.design,
-            s.n_coef,
-            Some(&offsets),
-            Some(s.nebula),
-        ) {
+        let fit = match fit_block(&counts, s, &offsets, client.as_ref()) {
             Ok(fit) => fit,
             // A block can lose every gene to the filter; only an empty sweep
             // is an error.
@@ -406,6 +413,37 @@ fn sweep<T: EdgeFloat, I: Copy + TryInto<usize>>(
         out.cell_overdispersion_shrunk = Some(shrunk.dispersion_shrunk);
     }
     Ok(out)
+}
+
+/// Fits one gene block, on the device when there is a client.
+///
+/// ### Params
+///
+/// * `counts` - The block, gene-major over the cells of `s`
+/// * `s` - The design and knobs
+/// * `offsets` - Scaling per cell
+/// * `client` - wgpu client, or `None` for the CPU
+///
+/// ### Returns
+///
+/// The block's fit, or the error of whichever path ran.
+fn fit_block(
+    counts: &CompressedSparse<f64>,
+    s: &Sweep<'_>,
+    offsets: &[f64],
+    client: Option<&GpuClient>,
+) -> Result<NebulaFit, EdgeErrors> {
+    let (subject, design, offset, params) =
+        (s.subject_run, s.design, Some(offsets), Some(s.nebula));
+    match client {
+        #[cfg(feature = "gpu")]
+        Some(c) => edge_rs::gpu::stage_two::nebula_sparse_gpu(
+            counts, subject, design, s.n_coef, offset, params, c,
+        ),
+        #[cfg(not(feature = "gpu"))]
+        Some(&never) => match never {},
+        None => nebula_sparse(counts, subject, design, s.n_coef, offset, params),
+    }
 }
 
 /// Borrows the CSR buffers as `T` data and `I` indices and runs the sweep.
@@ -486,6 +524,7 @@ fn index_vec(a: &PyReadonlyArray1<'_, u32>) -> PyResult<Vec<usize>> {
 /// * `min_subjects` - Drop a gene fewer subjects express; `0` is off
 /// * `shrink_dispersion` - Shrink the cell-level overdispersions
 /// * `gene_block_size` - Genes transposed and fitted per block
+/// * `device` - `"cpu"`, or `"gpu"` for stage two on the wgpu device
 ///
 /// ### Returns
 ///
@@ -495,7 +534,8 @@ fn index_vec(a: &PyReadonlyArray1<'_, u32>) -> PyResult<Vec<usize>> {
 #[pyo3(signature = (
     data, indices, indptr, n_vars, cells, subject_run, genes, design,
     offset = None, coef = 0, contrast = None, method = "ln", cpc = 0.005,
-    mincp = 5, min_subjects = 0, shrink_dispersion = true, gene_block_size = 1000
+    mincp = 5, min_subjects = 0, shrink_dispersion = true, gene_block_size = 1000,
+    device = "cpu"
 ))]
 // Many arguments on purpose: they are the Python keyword arguments.
 #[allow(clippy::too_many_arguments)]
@@ -518,7 +558,22 @@ pub fn nebula_cell_major<'py>(
     min_subjects: usize,
     shrink_dispersion: bool,
     gene_block_size: usize,
+    device: &str,
 ) -> PyResult<Bound<'py, PyDict>> {
+    let gpu = match device {
+        "cpu" => false,
+        "gpu" if cfg!(feature = "gpu") => true,
+        "gpu" => {
+            return Err(PyValueError::new_err(
+                "this build has no GPU path; reinstall a default build of edge-rs",
+            ));
+        }
+        other => {
+            return Err(PyValueError::new_err(format!(
+                "device {other:?} is not 'cpu' or 'gpu'"
+            )));
+        }
+    };
     let method = match method {
         "ln" => NebulaMethod::Ln,
         "hl" => NebulaMethod::Hl,
@@ -556,6 +611,7 @@ pub fn nebula_cell_major<'py>(
         tested: contrast.map_or(ScTested::Coef(coef), ScTested::Contrast),
         shrink: shrink_dispersion,
         block: gene_block_size,
+        gpu,
     };
 
     let f32_data = data.extract::<PyReadonlyArray1<f32>>().is_ok();

@@ -14,6 +14,9 @@ nebula 1.5.9 on the crate's committed fixtures.
   model straight on an `AnnData`, behind the new `anndata` extra. Takes an
   additive formula over `obs` and returns a pandas frame indexed by gene.
 - Cells need not be sorted by subject.
+- `nebula(..., device="gpu")` runs stage two on the wgpu device in `float32`,
+  so results differ slightly from the CPU path. `gpu_available()` reports
+  whether this machine can. Wheels now carry the GPU path.
 
 ## 0.1.0
 

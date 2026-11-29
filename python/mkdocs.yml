@@ -1,5 +1,5 @@
 site_name: edge-rs
-site_description: edgeR and limma-voom differential expression for Python, with the numerics in Rust.
+site_description: edgeR, limma-voom and NEBULA differential expression for Python, with the numerics in Rust.
 site_url: https://gregorlueg.github.io/edge-rs/
 repo_url: https://github.com/GregorLueg/edge-rs
 repo_name: GregorLueg/edge-rs
@@ -41,11 +41,13 @@ nav:
   - Vignettes:
       - Bulk differential expression: vignettes/bulk_dge.ipynb
       - Pseudobulk with bixverse: vignettes/pseudobulk.ipynb
+      - NEBULA on AnnData: vignettes/nebula_anndata.ipynb
   - API reference:
       - Pipelines: api/pipelines.md
       - Filtering and normalisation: api/core.md
       - edgeR quasi-likelihood: api/edger.md
       - limma: api/limma.md
+      - Single cell: api/single_cell.md
 
 markdown_extensions:
   - admonition
