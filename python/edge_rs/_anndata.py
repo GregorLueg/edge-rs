@@ -263,8 +263,7 @@ def nebula(
     if device == "gpu" and not _edge_rs.gpu_available():
         raise RuntimeError(
             "No usable GPU: this build lacks the GPU path or wgpu finds no "
-            "adapter (Metal, Vulkan or DX12) with subgroup support. Use "
-            "device='cpu'."
+            "adapter (Metal, Vulkan or DX12). Use device='cpu'."
         )
     x, var_names = _counts(adata, layer)
     terms = _formula_terms(design)

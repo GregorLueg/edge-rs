@@ -347,8 +347,7 @@ fn sweep<T: EdgeFloat, I: Copy + TryInto<usize>>(
         .then(|| {
             gpu_client().ok_or_else(|| {
                 EdgeErrors::InvalidArgument(
-                    "No wgpu adapter with plane ops on this machine; use device=\"cpu\"."
-                        .to_string(),
+                    "No wgpu adapter on this machine; use device=\"cpu\".".to_string(),
                 )
             })
         })
