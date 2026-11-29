@@ -5,7 +5,7 @@ says which crate version it builds against.
 
 ## 0.2.0
 
-Builds against the `edge-rs` crate at 0.4.0. NEBULA parity is tested against
+Builds against the `edge-rs` crate at 0.4.1. NEBULA parity is tested against
 nebula 1.5.9 on the crate's committed fixtures.
 
 **Features**
@@ -17,6 +17,8 @@ nebula 1.5.9 on the crate's committed fixtures.
 - `nebula(..., device="gpu")` runs stage two on the wgpu device in `float32`,
   so results differ slightly from the CPU path. `gpu_available()` reports
   whether this machine can. Wheels now carry the GPU path.
+- `gpu_available()` is False on adapters without subgroup support, such as
+  software renderers (WARP on Windows), as the GPU path cannot run there.
 
 ## 0.1.0
 

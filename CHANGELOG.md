@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.1
+
+### Fixes
+
+* The GPU NEBULA path now refuses devices without subgroup (plane) support,
+  such as software adapters, with a clear error instead of a shader
+  compilation failure. Results are unchanged.
+
 ## v0.4.0
 
 ### Features
