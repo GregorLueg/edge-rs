@@ -120,6 +120,10 @@ def _model_matrix(obs: pd.DataFrame, formula: str) -> tuple[np.ndarray, list[str
 
     Numeric columns enter as they are; any other column is treatment coded
     against its first level, one ``<col><level>`` column per other level.
+
+    Raises:
+        ValueError: If the columns are linearly dependent. nebula only warns
+            and the fit then reports zero standard errors.
     """
     cols = [np.ones(obs.shape[0])]
     names = [INTERCEPT]
@@ -133,7 +137,19 @@ def _model_matrix(obs: pd.DataFrame, formula: str) -> tuple[np.ndarray, list[str
         for k, level in enumerate(levels[1:], start=1):
             cols.append((codes == k).astype(np.float64))
             names.append(f"{term}{level}")
-    return np.ascontiguousarray(np.column_stack(cols)), names
+    mm = np.ascontiguousarray(np.column_stack(cols))
+    if np.linalg.matrix_rank(mm) < mm.shape[1]:
+        # Name each column that adds nothing to the ones before it.
+        dependent = [
+            names[j]
+            for j in range(1, mm.shape[1])
+            if np.linalg.matrix_rank(mm[:, : j + 1]) == np.linalg.matrix_rank(mm[:, :j])
+        ]
+        raise ValueError(
+            f"The design is not of full rank: {dependent} are constant or "
+            f"linear combinations of the columns before them in {names}."
+        )
+    return mm, names
 
 
 @beartype(conf=CONF)
@@ -203,8 +219,9 @@ def nebula(
         layer: Where the counts are. ``None`` reads ``X``, ``"raw"`` reads
             ``adata.raw.X`` unless a layer of that name exists.
         genes: Gene names or a boolean mask over var. `None` fits every gene.
-        offset: Strictly positive scaling per cell, one per obs. `None` uses
-            the library size over every gene of the layer.
+        offset: Strictly positive scaling per cell, one per obs. A Series is
+            matched to `obs_names` by its index, anything else by position.
+            `None` uses the library size over every gene of the layer.
         method: ``"ln"`` for NEBULA-LN, ``"hl"`` for NEBULA-HL. LN falls back
             to HL below 30 cells per subject, as in R.
         cpc: Drop a gene whose mean count per cell is at most this.
@@ -229,8 +246,9 @@ def nebula(
         ``sigma_at_bound``.
 
     Raises:
-        ValueError: On a missing layer or column, non-integral counts, both
-            `coef` and `contrast`, a bad offset, or no gene passing the filter.
+        ValueError: On a missing layer or column, non-integral counts, a
+            design not of full rank, both `coef` and `contrast`, a bad offset,
+            or no gene passing the filter.
         RuntimeError: With ``device="gpu"`` and no usable GPU.
 
     References:
@@ -292,10 +310,14 @@ def nebula(
 
     off = None
     if offset is not None:
+        if isinstance(offset, pd.Series):
+            # Aligned by label, not position; unmatched cells become NaN below.
+            offset = offset.reindex(adata.obs_names)
         off = np.asarray(offset, dtype=np.float64).ravel()
         if off.shape != (adata.n_obs,) or not (np.isfinite(off) & (off > 0)).all():
             raise ValueError(
-                f"`offset` needs {adata.n_obs} finite, strictly positive values."
+                f"`offset` needs {adata.n_obs} finite, strictly positive values; "
+                "a Series is matched to obs_names by its index."
             )
         off = np.ascontiguousarray(off[cells])
 
