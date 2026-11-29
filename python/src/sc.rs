@@ -340,14 +340,19 @@ fn sweep<T: EdgeFloat, I: Copy + TryInto<usize>>(
     let mut covariance = Vec::new();
     let mut mean_count = Vec::new();
     let mut slot = vec![NO_SLOT; x.n_vars];
-    let client = match s.gpu {
-        true => Some(gpu_client().ok_or_else(|| {
-            EdgeErrors::InvalidArgument(
-                "No wgpu adapter on this machine; use device=\"cpu\".".to_string(),
-            )
-        })?),
-        false => None,
-    };
+    // `then` + `transpose` rather than `Some(..?)`: without `gpu` the client is
+    // uninhabited and the latter is unreachable code.
+    let client = s
+        .gpu
+        .then(|| {
+            gpu_client().ok_or_else(|| {
+                EdgeErrors::InvalidArgument(
+                    "No wgpu adapter with plane ops on this machine; use device=\"cpu\"."
+                        .to_string(),
+                )
+            })
+        })
+        .transpose()?;
 
     for block_genes in s.genes.chunks(s.block) {
         for (i, &g) in block_genes.iter().enumerate() {

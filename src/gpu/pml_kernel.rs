@@ -1215,12 +1215,22 @@ where
     }
 
     let limits = GpuLimits::from_client(client);
+    // wgpu reports a plane width even on adapters without subgroups (WARP,
+    // software Vulkan), so the width alone does not prove plane ops compile.
+    let has_planes = client
+        .properties()
+        .features
+        .plane
+        .contains(cubecl::features::Plane::Ops);
     // Plane widths are powers of two, so this splits into whole planes.
     let cube_width = PLANES_PER_CUBE * limits.plane_size_max;
-    if limits.plane_size_max == 0 || cube_width > limits.max_units_per_cube {
+    if !has_planes || limits.plane_size_max == 0 || cube_width > limits.max_units_per_cube {
         return Err(EdgeErrors::Gpu(format!(
-            "The GPU NEBULA kernel needs plane operations; this device reports planes of {} to {} lanes and at most {} units per cube.",
-            limits.plane_size_min, limits.plane_size_max, limits.max_units_per_cube
+            "The GPU NEBULA kernel needs plane operations; this device reports plane ops {}, planes of {} to {} lanes and at most {} units per cube.",
+            if has_planes { "supported" } else { "unsupported" },
+            limits.plane_size_min,
+            limits.plane_size_max,
+            limits.max_units_per_cube
         )));
     }
     let blocks = (n_req as u32).div_ceil(PLANES_PER_CUBE);

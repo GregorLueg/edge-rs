@@ -27,17 +27,19 @@ pub type GpuClient = std::convert::Infallible;
 /// ### Returns
 ///
 /// The client: Metal on macOS, Vulkan or DX12 elsewhere. `None` if no adapter
-/// resolves.
+/// resolves, or if it lacks the plane (subgroup) ops the NEBULA kernel needs,
+/// as software adapters such as WARP do.
 #[cfg(feature = "gpu")]
 pub fn gpu_client() -> Option<GpuClient> {
     use cubecl::Device;
+    use cubecl::features::Plane;
     use cubecl::wgpu::WgpuDevice;
 
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     let client = std::panic::catch_unwind(|| Device::from(WgpuDevice::default()).client()).ok();
     std::panic::set_hook(hook);
-    client
+    client.filter(|c| c.properties().features.plane.contains(Plane::Ops))
 }
 
 /// Stub for builds without the `gpu` feature.
@@ -55,7 +57,7 @@ pub fn gpu_client() -> Option<GpuClient> {
 /// ### Returns
 ///
 /// `True` only when this build has the `gpu` feature and wgpu resolves an
-/// adapter. Safe to call on any machine.
+/// adapter with plane ops. Safe to call on any machine.
 #[pyfunction]
 pub fn gpu_available(py: Python<'_>) -> bool {
     py.detach(|| gpu_client().is_some())
