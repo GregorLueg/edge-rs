@@ -32,5 +32,9 @@ jobs:
       package: edge_rs
       # abi3-py311 and requires-python >=3.11: the shared default starts at 3.10.
       python-versions: '["3.11","3.13"]'
-      # Pure CPU, so Windows builds as the crate's own CI does.
-      windows: true
+      # `gpu` is a default feature, so the matrix above builds it. Hosted
+      # runners have no usable adapter, so the GPU tests skip: this proves the
+      # feature compiles and that a GPU wheel degrades cleanly, not that the
+      # kernels are correct. Windows stays off: its runner exposes a software
+      # adapter without subgroups, which `gpu_available()` cannot tell apart.
+      cpu-only-args: '--no-default-features'
