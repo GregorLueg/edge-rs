@@ -91,7 +91,9 @@ expects. Columns are `log_fc` (natural log, as NEBULA reports it), `se`, `z`,
 The layer's CSR is read in place and transposed one block of genes at a time,
 so memory on top of the counts stays at one block. A fit is milliseconds to
 seconds per gene, so pass the HVGs or a candidate set rather than all 30k
-genes. Need data larger than memory? bixverse runs the same Rust out of core.
+genes. Need data larger than memory?
+[bixverse](https://gregorlueg.github.io/bixverse-rs/) runs the same Rust out of
+core.
 
 ### On the GPU
 
@@ -132,9 +134,9 @@ Not exposed yet: the exact test, `glmFit`/`glmLRT`/`glmTreat` and
 
 The crate is gated against edgeR 4.10.7, limma 3.68.5 and nebula 1.5.9 on
 committed fixtures, and the Python tests run the same fixtures through the
-bindings. The [bulk vignette](vignettes/bulk_dge.ipynb) reruns the edgeR QL F1000 workflow on GSE60450 and
-matches R on every number it shows. The GPU path is checked against the CPU
-path on the same fixture.
+bindings. The [bulk vignette](vignettes/bulk_dge.ipynb) reruns the edgeR QL
+F1000 workflow on GSE60450 and matches R on every number it shows. The GPU path
+is checked against the CPU path on the same fixture.
 
 ## Vignettes
 
