@@ -109,7 +109,7 @@ def _factor_codes(values: pd.Series) -> tuple[np.ndarray, list[str]]:
         levels = [str(c) for c in values.cat.categories]
         return values.cat.codes.to_numpy(dtype=np.int64), levels
     uniq, codes = np.unique(values.to_numpy(), return_inverse=True)
-    if values.dtype == bool:
+    if pd.api.types.is_bool_dtype(values):
         return codes, [str(v).upper() for v in uniq]
     return codes, [str(v) for v in uniq]
 
@@ -129,7 +129,9 @@ def _model_matrix(obs: pd.DataFrame, formula: str) -> tuple[np.ndarray, list[str
     names = [INTERCEPT]
     for term in _formula_terms(formula):
         values = obs[term]
-        if pd.api.types.is_numeric_dtype(values) and values.dtype != bool:
+        if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(
+            values
+        ):
             cols.append(values.to_numpy(dtype=np.float64))
             names.append(term)
             continue
