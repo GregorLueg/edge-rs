@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="edgeR and limma-voom differential expression for Python, with the numerics in Rust.">
+        <meta name="description" content="edgeR, limma-voom and NEBULA differential expression for Python, with the numerics in Rust.">
       
       
       
@@ -399,10 +399,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#thirty-seconds" class="md-nav__link">
+  <a href="#bulk-and-pseudobulk" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Thirty seconds
+        Bulk and pseudobulk
       
     </span>
   </a>
@@ -410,10 +410,38 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#conventions" class="md-nav__link">
+  <a href="#single-cell-nebula-on-anndata" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Conventions
+        Single cell: NEBULA on AnnData
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Single cell: NEBULA on AnnData">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-the-gpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On the GPU
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#whats-in-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's in it
       
     </span>
   </a>
@@ -432,10 +460,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-in-it" class="md-nav__link">
+  <a href="#vignettes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What's in it
+        Vignettes
       
     </span>
   </a>
@@ -543,6 +571,34 @@
     
   
     Pseudobulk with bixverse
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="vignettes/nebula_anndata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NEBULA on AnnData
   
 
     
@@ -725,6 +781,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="api/single_cell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Single cell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -770,10 +854,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#thirty-seconds" class="md-nav__link">
+  <a href="#bulk-and-pseudobulk" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Thirty seconds
+        Bulk and pseudobulk
       
     </span>
   </a>
@@ -781,10 +865,38 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#conventions" class="md-nav__link">
+  <a href="#single-cell-nebula-on-anndata" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Conventions
+        Single cell: NEBULA on AnnData
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Single cell: NEBULA on AnnData">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-the-gpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On the GPU
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#whats-in-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's in it
       
     </span>
   </a>
@@ -803,10 +915,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-in-it" class="md-nav__link">
+  <a href="#vignettes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What's in it
+        Vignettes
       
     </span>
   </a>
@@ -839,15 +951,23 @@
 
 
 <h1 id="edge-rs">edge-rs<a class="headerlink" href="#edge-rs" title="Permanent link">&para;</a></h1>
-<p>edgeR's quasi-likelihood pipeline and limma-voom for Python, with the numerics
-in the <a href="https://crates.io/crates/edge-rs">edge-rs</a> Rust crate. No R, no rpy2.
-NumPy in, polars out, and every function named after the R function it
-reproduces.</p>
+<p>edgeR's quasi-likelihood pipeline, limma-voom and NEBULA for Python, with the
+numerics in the <a href="https://github.com/GregorLueg/edge-rs"><code>edge-rs</code></a> Rust crate.
+No R, no rpy2, and every function named after the R function it reproduces.</p>
+<p>Two ways in, each speaking the dialect of its crowd:</p>
+<ul>
+<li><strong>Bulk and pseudobulk</strong>: NumPy counts in, polars frames out.</li>
+<li><strong>Single cell</strong>: an <code>AnnData</code> in, a pandas frame out. NEBULA runs straight on
+  the counts layer, optionally on the GPU.</li>
+</ul>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>edge-rs
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>edge-rs<span class="w">              </span><span class="c1"># bulk: NumPy, polars and beartype</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'edge-rs[anndata]'</span><span class="w">   </span><span class="c1"># plus NEBULA on AnnData</span>
 </code></pre></div>
-<p>The runtime dependencies are NumPy, polars and beartype. That's it.</p>
-<h2 id="thirty-seconds">Thirty seconds<a class="headerlink" href="#thirty-seconds" title="Permanent link">&para;</a></h2>
+<p>The GPU path is compiled into every wheel. It goes through wgpu (Metal, Vulkan
+or DX12), so there is no CUDA toolkit to install; <code>edge_rs.gpu_available()</code>
+says whether this machine has a usable adapter.</p>
+<h2 id="bulk-and-pseudobulk">Bulk and pseudobulk<a class="headerlink" href="#bulk-and-pseudobulk" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">edge_rs</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># counts: (n_genes, n_samples), as in edgeR</span>
@@ -865,7 +985,7 @@ reproduces.</p>
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">vfit</span> <span class="o">=</span> <span class="n">edge_rs</span><span class="o">.</span><span class="n">voom_lm_fit</span><span class="p">(</span><span class="n">counts</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span> <span class="n">design</span><span class="p">,</span> <span class="n">lib_size</span><span class="o">=</span><span class="n">lib_size</span><span class="p">,</span> <span class="n">norm_factors</span><span class="o">=</span><span class="n">nf</span><span class="p">)</span>
 <a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="n">edge_rs</span><span class="o">.</span><span class="n">top_table</span><span class="p">(</span><span class="n">edge_rs</span><span class="o">.</span><span class="n">ebayes</span><span class="p">(</span><span class="n">vfit</span><span class="p">),</span> <span class="n">coef</span><span class="o">=</span><span class="s2">"treated"</span><span class="p">)</span>
 </code></pre></div>
-<p>If you would rather not carry <code>lib_size</code> around, <code>make_dgelist</code> bundles counts,
+<p>Would rather not carry <code>lib_size</code> around? <code>make_dgelist</code> bundles counts,
 library sizes, normalisation factors and annotation. Subsetting it keeps the
 library sizes of the full matrix, as edgeR's <code>keep.lib.sizes = TRUE</code> does, and
 every function above takes it in place of the counts:</p>
@@ -876,24 +996,56 @@ every function above takes it in place of the counts:</p>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">edge_rs</span><span class="o">.</span><span class="n">glm_ql_ftest</span><span class="p">(</span><span class="n">fit</span><span class="p">,</span> <span class="n">coef</span><span class="o">=</span><span class="s2">"treated"</span><span class="p">),</span> <span class="n">feature_ids</span><span class="o">=</span><span class="n">dge</span><span class="o">.</span><span class="n">genes</span><span class="p">[</span><span class="s2">"gene_id"</span><span class="p">]</span>
 <a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="p">)</span>
 </code></pre></div>
-<h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong>Counts are genes x samples.</strong> Single cell tools are the other way round;
-  hand over <code>x.T</code>. Non-contiguous arrays are fine.</li>
-<li><strong>A design is a NumPy matrix or a polars frame.</strong> With a frame, the column
-  names become coefficient names and <code>coef="treated"</code> works.</li>
-<li><strong>Everything is 0-based.</strong> Coefficients by position, <code>feature_id</code> when you
-  pass no ids.</li>
-<li><strong>Results are polars frames</strong> with snake_case columns (<code>log_fc</code>, <code>p_value</code>,
-  <code>fdr</code>, <code>adj_p_value</code>). <code>top_tags</code> and <code>top_table</code> sort as R does; the
-  pipelines keep the input order.</li>
-</ul>
-<h2 id="how-close-to-r">How close to R?<a class="headerlink" href="#how-close-to-r" title="Permanent link">&para;</a></h2>
-<p>The Rust crate is checked against edgeR 4.8.2 and limma 3.66.0 on committed
-fixtures, and the Python test suite runs the same fixtures through the
-bindings. Filtering, TMM, CPM, the QL F-test, voom, <code>eBayes()</code>,
-<code>contrasts.fit()</code> and <code>topTable()</code> all match to the tolerances in the crate's
-end-to-end tests.</p>
+<p>Counts are genes x samples. Pseudobulk from
+<a href="https://gregorlueg.github.io/bixverse-rs/">bixverse</a> is the other way round,
+so it goes in as <code>pb.counts.T</code>. A design is a NumPy matrix or a polars frame;
+with a frame, the column names become coefficient names and <code>coef="treated"</code>
+works. Everything is 0-based. Results are polars frames with snake_case columns
+(<code>log_fc</code>, <code>p_value</code>, <code>fdr</code>, <code>adj_p_value</code>).</p>
+<h2 id="single-cell-nebula-on-anndata">Single cell: NEBULA on AnnData<a class="headerlink" href="#single-cell-nebula-on-anndata" title="Permanent link">&para;</a></h2>
+<p>Donors in a single cell experiment are the replicates, not the cells. NEBULA
+models that with a subject-level random effect, and <code>edge_rs.nebula</code> runs it
+straight on an <code>AnnData</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">fit</span> <span class="o">=</span> <span class="n">edge_rs</span><span class="o">.</span><span class="n">nebula</span><span class="p">(</span><span class="n">adata</span><span class="p">,</span> <span class="s2">"donor"</span><span class="p">,</span> <span class="s2">"~ condition + age"</span><span class="p">,</span> <span class="n">genes</span><span class="o">=</span><span class="n">hvgs</span><span class="p">)</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">fit</span><span class="o">.</span><span class="n">test</span><span class="p">(</span><span class="n">coef</span><span class="o">=</span><span class="s2">"condition[T.treated]"</span><span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"p_value"</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</code></pre></div>
+<p>Cells x genes, as scanpy keeps them. Counts come from <code>layers["counts"]</code> by
+default (<code>layer=None</code> for <code>X</code>, <code>"raw"</code> for <code>adata.raw.X</code>) and have to be raw
+integers. Cells need not be sorted by donor. Offsets default to the library
+sizes. Only want the B cells? <code>mask_obs=adata.obs["cell_type"] == "B"</code> fits
+those without subsetting the <code>AnnData</code>.</p>
+<p>The design is a <a href="https://matthewwardrop.github.io/formulaic">Formulaic</a> formula
+over <code>obs</code>, so interactions, transforms and other contrast codings all work.
+Formulaic names the columns its own way: <code>condition[T.treated]</code>, not R's
+<code>conditiontreated</code>. Already have a design matrix? Pass a DataFrame indexed by
+<code>obs_names</code>, or an array in <code>obs</code> order.</p>
+<p><code>nebula()</code> returns a <code>NebulaFit</code>: the coefficients, their covariance per gene
+and the overdispersions. The fit doesn't care what you test, so test as many
+coefficients or contrasts as you like off one fit:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">fit</span><span class="o">.</span><span class="n">test</span><span class="p">(</span><span class="n">coef</span><span class="o">=</span><span class="s2">"age"</span><span class="p">)</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">fit</span><span class="o">.</span><span class="n">test</span><span class="p">(</span><span class="n">contrast</span><span class="o">=</span><span class="s2">"condition[T.drug_b] - condition[T.drug_a]"</span><span class="p">)</span>
+</code></pre></div>
+<p>Yes, <code>test()</code> returns pandas, indexed by gene: it's what the scverse crowd
+expects. Columns are <code>log_fc</code> (natural log, as NEBULA reports it), <code>se</code>, <code>z</code>,
+<code>p_value</code>, <code>fdr</code>, both overdispersions and the convergence flags.</p>
+<p>The layer's CSR is read in place and transposed one block of genes at a time,
+so memory on top of the counts stays at one block. A fit is milliseconds to
+seconds per gene, so pass the HVGs or a candidate set rather than all 30k
+genes. Need data larger than memory?
+<a href="https://gregorlueg.github.io/bixverse-rs/">bixverse</a> runs the same Rust out of
+core.</p>
+<h3 id="on-the-gpu">On the GPU<a class="headerlink" href="#on-the-gpu" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">if</span> <span class="n">edge_rs</span><span class="o">.</span><span class="n">gpu_available</span><span class="p">():</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="n">fit</span> <span class="o">=</span> <span class="n">edge_rs</span><span class="o">.</span><span class="n">nebula</span><span class="p">(</span><span class="n">adata</span><span class="p">,</span> <span class="s2">"donor"</span><span class="p">,</span> <span class="s2">"~ condition"</span><span class="p">,</span> <span class="n">genes</span><span class="o">=</span><span class="n">hvgs</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"gpu"</span><span class="p">)</span>
+</code></pre></div>
+<p><code>device="gpu"</code> moves NEBULA's stage two, the penalised fits behind the variance
+components, onto the device. wgpu has no <code>float64</code>, so those fits run in
+<code>float32</code> and the results land close to the CPU's, not on them. Designs up to
+eight columns. A design of categoricals only, <code>"~ condition"</code> say, runs on the
+CPU regardless: cells share design rows within each donor, the zero counts sum
+from tables, and that beats the device. Under the default NEBULA-LN most genes
+never reach stage two either, so <code>method="hl"</code> with a continuous covariate is
+where the device has work to do. Measure on your data before you switch.</p>
 <h2 id="whats-in-it">What's in it<a class="headerlink" href="#whats-in-it" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -943,11 +1095,29 @@ end-to-end tests.</p>
 <td><code>run_edger_ql</code>, <code>run_limma_voom</code></td>
 <td>the above, chained</td>
 </tr>
+<tr>
+<td><code>nebula</code> (on <code>AnnData</code>)</td>
+<td><code>nebula::nebula</code></td>
+</tr>
 </tbody>
 </table>
-<p>For single cell data, <a href="https://gregorlueg.github.io/bixverse-rs/">bixverse</a>
-does the pseudobulking (and NEBULA); see the
-<a href="vignettes/pseudobulk/">pseudobulk vignette</a>.</p>
+<p>Not exposed yet: the exact test, <code>glmFit</code>/<code>glmLRT</code>/<code>glmTreat</code> and
+<code>diffSpliceDGE</code>. The crate has all of them.</p>
+<h2 id="how-close-to-r">How close to R?<a class="headerlink" href="#how-close-to-r" title="Permanent link">&para;</a></h2>
+<p>The crate is gated against edgeR 4.10.7, limma 3.68.5 and nebula 1.5.9 on
+committed fixtures, and the Python tests run the same fixtures through the
+bindings. The <a href="vignettes/bulk_dge/">bulk vignette</a> reruns the edgeR QL
+F1000 workflow on GSE60450 and matches R on every number it shows. The GPU path
+is checked against the CPU path on the same fixture.</p>
+<h2 id="vignettes">Vignettes<a class="headerlink" href="#vignettes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="vignettes/bulk_dge/">Bulk differential expression</a>: the edgeR QL F1000
+  workflow on GSE60450.</li>
+<li><a href="vignettes/pseudobulk/">Pseudobulk with bixverse</a>: edgeR QL and
+  limma-voom per cell type on the Kang PBMCs.</li>
+<li><a href="vignettes/nebula_anndata/">NEBULA on AnnData</a>: the same PBMCs, donors
+  as a random effect, no pseudobulking.</li>
+</ul>
 
 
 

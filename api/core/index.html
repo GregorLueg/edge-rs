@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="edgeR and limma-voom differential expression for Python, with the numerics in Rust.">
+        <meta name="description" content="edgeR, limma-voom and NEBULA differential expression for Python, with the numerics in Rust.">
       
       
       
@@ -456,6 +456,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vignettes/nebula_anndata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NEBULA on AnnData
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -782,6 +810,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../single_cell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Single cell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -970,6 +1026,13 @@ names become coefficient names.</p>
 &gt;&gt;&gt; fit = edge_rs.glm_ql_fit(counts[keep], design, lib_size=lib, norm_factors=nf)
 &gt;&gt;&gt; edge_rs.top_tags(edge_rs.glm_ql_ftest(fit, coef="treated"))
 </code></pre></div>
+<p>NEBULA on an <code>AnnData</code>, cells x genes as scanpy keeps them, with the
+<code>anndata</code> extra:</p>
+<div class="highlight"><pre><span></span><code>&gt;&gt;&gt; fit = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs)
+&gt;&gt;&gt; res = fit.test(coef="condition[T.treated]")
+</code></pre></div>
+<p><code>device="gpu"</code> runs its penalised fits on the wgpu device; <code>gpu_available()</code>
+says whether this machine has one.</p>
 <p>Every function that takes counts also takes a <code>DgeList</code> from <code>make_dgelist</code>,
 which carries <code>lib_size</code> and <code>norm_factors</code> and keeps the library sizes of the
 full matrix through a gene subset.</p>
