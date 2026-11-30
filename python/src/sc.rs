@@ -3,17 +3,18 @@
 //! NEBULA wants gene-major counts over subject-contiguous cells. Genes are
 //! fitted independently, so the sweep runs in gene blocks: each block is
 //! transposed out of the borrowed CSR, fitted and dropped. Peak memory is the
-//! caller's matrix plus one block, and only the block is ever `f64`. The Wald
-//! test and the dispersion shrinkage need every gene, so they run once the
-//! sweep is in, as bixverse's `run_nebula` does.
+//! caller's matrix plus one block, and only the block is ever `f64`. The
+//! dispersion shrinkage needs every gene, so it runs once the sweep is in, as
+//! bixverse's `run_nebula` does. The Wald test is a separate call,
+//! `nebula_wald`, so one fit serves any number of contrasts.
 //!
 //! With a device, each block's stage two runs on it through
-//! `nebula_sparse_gpu`; the transpose, the test and the shrinkage stay here.
+//! `nebula_sparse_gpu`; the transpose and the shrinkage stay here.
 
 use edge_rs::prelude::*;
 use edge_rs::sc::nebula::{NebulaFit, NebulaMethod, NebulaParams, nebula_sparse};
 use edge_rs::sc::shrink::{sc_residual_df, shrink_sc_dispersion};
-use edge_rs::sc::test::{ScTested, glm_sc_test};
+use edge_rs::sc::test::{ScTested, glm_sc_test, packed_len};
 use numpy::{Element, IntoPyArray, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -21,7 +22,7 @@ use pyo3::types::PyDict;
 
 use crate::core::{opt_slice, rows};
 use crate::gpu::{GpuClient, gpu_client};
-use crate::{EdgeErr, c_slice};
+use crate::{EdgeErr, c_slice, mat};
 
 ////////////
 // Consts //
@@ -66,8 +67,6 @@ struct Sweep<'a> {
     offset: Option<&'a [f64]>,
     /// Upstream NEBULA knobs.
     nebula: NebulaParams,
-    /// Coefficient or contrast the Wald test reports.
-    tested: ScTested,
     /// Shrink the cell-level overdispersions once the sweep is done.
     shrink: bool,
     /// Genes transposed and fitted per block.
@@ -90,16 +89,11 @@ struct SweepOut {
     convergence: Vec<i32>,
     /// Whether `sigma^2` finished on its lower bound.
     sigma_at_bound: Vec<bool>,
-    /// Tested effect, natural log scale.
-    log_fc: Vec<f64>,
-    /// Standard error of the tested effect.
-    se: Vec<f64>,
-    /// Wald statistic.
-    z: Vec<f64>,
-    /// Two-sided p-value.
-    p_value: Vec<f64>,
-    /// Benjamini-Hochberg adjusted p-value.
-    fdr: Vec<f64>,
+    /// Fixed effects, row-major `n_kept * n_coef`.
+    coefficients: Vec<f64>,
+    /// Packed covariance of the fixed effects, row-major
+    /// `n_kept * packed_len(n_coef)`.
+    covariance: Vec<f64>,
 }
 
 /////////////
@@ -330,14 +324,9 @@ fn sweep<T: EdgeFloat, I: Copy + TryInto<usize>>(
         cell_overdispersion_shrunk: None,
         convergence: Vec::new(),
         sigma_at_bound: Vec::new(),
-        log_fc: Vec::new(),
-        se: Vec::new(),
-        z: Vec::new(),
-        p_value: Vec::new(),
-        fdr: Vec::new(),
+        coefficients: Vec::new(),
+        covariance: Vec::new(),
     };
-    let mut coefficients = Vec::new();
-    let mut covariance = Vec::new();
     let mut mean_count = Vec::new();
     let mut slot = vec![NO_SLOT; x.n_vars];
     // `then` + `transpose` rather than `Some(..?)`: without `gpu` the client is
@@ -375,8 +364,8 @@ fn sweep<T: EdgeFloat, I: Copy + TryInto<usize>>(
             let (_, values) = counts.outer(row);
             mean_count.push(values.iter().sum::<f64>() / n_cells as f64);
         }
-        coefficients.extend_from_slice(&fit.coefficients);
-        covariance.extend_from_slice(&fit.covariance);
+        out.coefficients.extend_from_slice(&fit.coefficients);
+        out.covariance.extend_from_slice(&fit.covariance);
         out.subject_overdispersion
             .extend_from_slice(&fit.subject_overdispersion);
         out.cell_overdispersion
@@ -393,13 +382,6 @@ fn sweep<T: EdgeFloat, I: Copy + TryInto<usize>>(
             s.genes.len()
         )));
     }
-
-    let test = glm_sc_test(&coefficients, &covariance, n_kept, s.n_coef, &s.tested)?;
-    out.log_fc = test.log_fc;
-    out.se = test.se;
-    out.z = test.z;
-    out.p_value = test.p_value;
-    out.fdr = test.fdr;
 
     if s.shrink {
         let n_subjects = s.subject_run.windows(2).filter(|w| w[0] != w[1]).count() + 1;
@@ -520,8 +502,6 @@ fn index_vec(a: &PyReadonlyArray1<'_, u32>) -> PyResult<Vec<usize>> {
 /// * `design` - `(len(cells), n_coef)` `float64` design in `cells` order
 /// * `offset` - Positive scaling per entry of `cells`; `None` uses library
 ///   sizes over every gene
-/// * `coef` - 0-based coefficient to test; ignored when `contrast` is given
-/// * `contrast` - One weight per design column
 /// * `method` - `"ln"` or `"hl"`
 /// * `cpc` - Drop a gene whose mean count per cell is at most this
 /// * `mincp` - Drop a gene expressed in fewer cells than this
@@ -532,12 +512,14 @@ fn index_vec(a: &PyReadonlyArray1<'_, u32>) -> PyResult<Vec<usize>> {
 ///
 /// ### Returns
 ///
-/// Dict of 1-D arrays over the kept genes, `cell_overdispersion_shrunk`
-/// `None` unless shrinkage was on.
+/// Dict over the kept genes: `coefficients` `(n_kept, n_coef)`, `covariance`
+/// `(n_kept, n_coef (n_coef + 1) / 2)` packed as in `edge_rs::sc::test`, and
+/// 1-D arrays for the rest, `cell_overdispersion_shrunk` `None` unless
+/// shrinkage was on.
 #[pyfunction]
 #[pyo3(signature = (
     data, indices, indptr, n_vars, cells, subject_run, genes, design,
-    offset = None, coef = 0, contrast = None, method = "ln", cpc = 0.005,
+    offset = None, method = "ln", cpc = 0.005,
     mincp = 5, min_subjects = 0, shrink_dispersion = true, gene_block_size = 1000,
     device = "cpu"
 ))]
@@ -554,8 +536,6 @@ pub fn nebula_cell_major<'py>(
     genes: PyReadonlyArray1<'py, u32>,
     design: PyReadonlyArray2<'py, f64>,
     offset: Option<PyReadonlyArray1<'py, f64>>,
-    coef: usize,
-    contrast: Option<Vec<f64>>,
     method: &str,
     cpc: f64,
     mincp: usize,
@@ -612,7 +592,6 @@ pub fn nebula_cell_major<'py>(
             min_subjects,
             ..NebulaParams::default()
         },
-        tested: contrast.map_or(ScTested::Coef(coef), ScTested::Contrast),
         shrink: shrink_dispersion,
         block: gene_block_size,
         gpu,
@@ -628,12 +607,13 @@ pub fn nebula_cell_major<'py>(
     }?;
 
     let out = PyDict::new(py);
+    let n_kept = res.gene_idx.len();
     out.set_item("gene_idx", res.gene_idx.into_pyarray(py))?;
-    out.set_item("log_fc", res.log_fc.into_pyarray(py))?;
-    out.set_item("se", res.se.into_pyarray(py))?;
-    out.set_item("z", res.z.into_pyarray(py))?;
-    out.set_item("p_value", res.p_value.into_pyarray(py))?;
-    out.set_item("fdr", res.fdr.into_pyarray(py))?;
+    out.set_item("coefficients", mat(py, res.coefficients, n_kept, n_coef)?)?;
+    out.set_item(
+        "covariance",
+        mat(py, res.covariance, n_kept, packed_len(n_coef))?,
+    )?;
     out.set_item(
         "subject_overdispersion",
         res.subject_overdispersion.into_pyarray(py),
@@ -648,5 +628,37 @@ pub fn nebula_cell_major<'py>(
     )?;
     out.set_item("convergence", res.convergence.into_pyarray(py))?;
     out.set_item("sigma_at_bound", res.sigma_at_bound.into_pyarray(py))?;
+    Ok(out)
+}
+
+/// Wald test of one contrast on a NEBULA fit.
+///
+/// ### Params
+///
+/// * `coefficients` - `(n_genes, n_coef)` fixed effects
+/// * `covariance` - `(n_genes, n_coef (n_coef + 1) / 2)` packed covariance
+/// * `contrast` - One weight per coefficient
+///
+/// ### Returns
+///
+/// Dict of 1-D arrays over the genes: `log_fc`, `se`, `z`, `p_value` and
+/// `fdr`.
+#[pyfunction]
+pub fn nebula_wald<'py>(
+    py: Python<'py>,
+    coefficients: PyReadonlyArray2<'py, f64>,
+    covariance: PyReadonlyArray2<'py, f64>,
+    contrast: Vec<f64>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let (beta, n_genes, n_coef) = rows(&coefficients)?;
+    let (cov, _, _) = rows(&covariance)?;
+    let test = glm_sc_test(beta, cov, n_genes, n_coef, &ScTested::Contrast(contrast))
+        .map_err(EdgeErr::from)?;
+    let out = PyDict::new(py);
+    out.set_item("log_fc", test.log_fc.into_pyarray(py))?;
+    out.set_item("se", test.se.into_pyarray(py))?;
+    out.set_item("z", test.z.into_pyarray(py))?;
+    out.set_item("p_value", test.p_value.into_pyarray(py))?;
+    out.set_item("fdr", test.fdr.into_pyarray(py))?;
     Ok(out)
 }

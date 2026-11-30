@@ -149,6 +149,7 @@ fn _edge_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
         wrap_pyfunction!(limma::ebayes, m)?,
         wrap_pyfunction!(limma::top_table, m)?,
         wrap_pyfunction!(sc::nebula_cell_major, m)?,
+        wrap_pyfunction!(sc::nebula_wald, m)?,
         wrap_pyfunction!(gpu::gpu_available, m)?,
     ] {
         m.add_function(f)?;

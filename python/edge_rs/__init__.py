@@ -20,7 +20,8 @@ Step by step, as in edgeR and limma:
 NEBULA on an `AnnData`, cells x genes as scanpy keeps them, with the
 `anndata` extra:
 
-    >>> res = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs)
+    >>> fit = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs)
+    >>> res = fit.test(coef="condition[T.treated]")
 
 `device="gpu"` runs its penalised fits on the wgpu device; `gpu_available()`
 says whether this machine has one.
@@ -56,6 +57,7 @@ from edge_rs._limma import (
 from edge_rs._pipelines import run_edger_ql, run_limma_voom
 
 if TYPE_CHECKING:
+    from edge_rs._anndata import NebulaFit as NebulaFit
     from edge_rs._anndata import nebula as nebula
 
 __version__ = version("edge-rs")
@@ -90,14 +92,14 @@ __all__ = [
 
 
 def __getattr__(name: str) -> object:
-    # `nebula` imports `anndata`, an optional extra. Resolving it lazily keeps
-    # `import edge_rs` working without it.
-    if name == "nebula":
+    # `nebula` imports `anndata` and `formulaic`, an optional extra. Resolving
+    # it lazily keeps `import edge_rs` working without them.
+    if name in ("nebula", "NebulaFit"):
         try:
             from edge_rs import _anndata
         except ImportError as e:
             raise ImportError(
-                "edge_rs.nebula needs anndata: uv add 'edge-rs[anndata]'"
+                f"edge_rs.{name} needs anndata and formulaic: uv add 'edge-rs[anndata]'"
             ) from e
-        return _anndata.nebula
+        return getattr(_anndata, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

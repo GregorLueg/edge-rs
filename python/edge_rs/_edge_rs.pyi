@@ -175,8 +175,6 @@ def nebula_cell_major(
     genes: np.ndarray,
     design: np.ndarray,
     offset: np.ndarray | None = None,
-    coef: int = 0,
-    contrast: list[float] | None = None,
     method: str = "ln",
     cpc: float = 0.005,
     mincp: int = 5,
@@ -185,4 +183,7 @@ def nebula_cell_major(
     gene_block_size: int = 1000,
     device: str = "cpu",
 ) -> dict[str, Any]: ...
+def nebula_wald(
+    coefficients: np.ndarray, covariance: np.ndarray, contrast: list[float]
+) -> dict[str, np.ndarray]: ...
 def gpu_available() -> bool: ...

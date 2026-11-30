@@ -47,13 +47,12 @@ def _fit(
         adata,
         "subject",
         "~ grp + cov2",
-        coef="grp",
         layer=layer,
         offset=adata.obs["offset"],
         shrink_dispersion=False,
         gene_block_size=gene_block_size,
         device=device,
-    )
+    ).test(coef="grp")
 
 
 def test_nebula_matches_r(sc):

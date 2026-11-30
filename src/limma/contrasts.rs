@@ -601,7 +601,9 @@ impl<'a> Parser<'a> {
         let start = self.pos;
         while self.pos < self.src.len() {
             let c = self.src[self.pos];
-            if c.is_ascii_alphanumeric() || c == b'.' || c == b'_' {
+            // `[`, `]` and `:` are not operators, so Formulaic's
+            // `cond[T.b]:age` reads as one name.
+            if c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'[' | b']' | b':') {
                 self.pos += 1;
             } else {
                 break;
@@ -638,8 +640,9 @@ impl<'a> Parser<'a> {
 /// `eval(parse(text = ...))`, `R/modelmatrix.R:46-114`) and does not port. What
 /// ports is the grammar: `+ - * / ( )`, decimal literals and column names.
 ///
-/// So `"grpB"`, `"grpB - grpA"` and `"grpB - 0.5 * batb2"` work; anything
-/// needing an R evaluator does not. A level named `(Intercept)` also matches
+/// So `"grpB"`, `"grpB - grpA"` and `"grpB - 0.5 * batb2"` work, as do
+/// Formulaic names such as `"grp[T.B]:age"`; anything needing an R evaluator
+/// does not. A level named `(Intercept)` also matches
 /// `Intercept`, as limma renames it at `R/modelmatrix.R:54`.
 ///
 /// ### Params

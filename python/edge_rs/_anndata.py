@@ -10,25 +10,113 @@ dependency.
 
 from __future__ import annotations
 
-import re
 import warnings
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
 import pandas as pd
+import polars as pl
 from anndata import AnnData
 from beartype import beartype
+from formulaic import Formula, model_matrix
+from formulaic.formula import SimpleFormula
 from scipy import sparse
 
 from edge_rs import _edge_rs
-from edge_rs._validate import CONF, coef_positions
+from edge_rs._limma import make_contrasts
+from edge_rs._validate import CONF, tested
 
 ###########
 # Globals #
 ###########
 
-INTERCEPT: str = "(Intercept)"
+# Per-gene fit diagnostics, contrast independent, in output order.
+GENE_COLUMNS: tuple[str, ...] = (
+    "subject_overdispersion",
+    "cell_overdispersion",
+    "cell_overdispersion_shrunk",
+    "convergence",
+    "sigma_at_bound",
+)
+
+
+#########
+# Types #
+#########
+
+
+@beartype(conf=CONF)
+@dataclass(frozen=True, kw_only=True, slots=True)
+class NebulaFit:
+    """A NEBULA fit for every gene that passed the expression filter.
+
+    The fit does not depend on what is tested, so `test` takes any number of
+    coefficients or contrasts without refitting.
+
+    Attributes:
+        coef_names: Design column names, empty for a NumPy design.
+        coefficients: `(n_genes, n_coef)` fixed effects, natural log scale,
+            indexed by gene name.
+        covariance: `(n_genes, n_coef (n_coef + 1) / 2)` covariance of the
+            fixed effects per gene, packed upper triangular and column-major:
+            `(i, j)` with `i <= j` at `j (j + 1) / 2 + i`.
+        genes: Per-gene diagnostics indexed by gene name:
+            ``subject_overdispersion`` (sigma^2), ``cell_overdispersion``
+            (phi^-1), ``cell_overdispersion_shrunk`` when shrinking,
+            ``convergence`` (at or below -20 is a likely failure) and
+            ``sigma_at_bound``.
+    """
+
+    coef_names: list[str]
+    coefficients: pd.DataFrame
+    covariance: np.ndarray
+    genes: pd.DataFrame
+
+    def test(
+        self,
+        *,
+        coef: int | str | None = None,
+        contrast: str | np.ndarray | Sequence[float] | pl.DataFrame | None = None,
+    ) -> pd.DataFrame:
+        """Wald test of one coefficient or contrast per gene.
+
+        Args:
+            coef: A 0-based design column or its name, e.g.
+                ``"condition[T.treated]"``. `None` with no `contrast` takes the
+                last column.
+            contrast: One weight per design column, a one-column frame from
+                `make_contrasts`, or an expression over `coef_names` such as
+                ``"cell[T.b] - cell[T.c]"``. Exclusive with `coef`.
+
+        Returns:
+            One row per gene: ``log_fc`` (natural log), ``se``, ``z``,
+            ``p_value``, ``fdr``, then the columns of `genes`.
+
+        Raises:
+            ValueError: On both `coef` and `contrast`, an unknown name, or a
+                contrast that is not a single column of one weight per
+                coefficient.
+        """
+        n_coef = self.coefficients.shape[1]
+        if isinstance(contrast, str):
+            contrast = make_contrasts([contrast], self.coef_names)
+        pos, weights = tested(self.coef_names, n_coef, coef, contrast)
+        if weights is None:
+            weights = np.zeros((n_coef, 1))
+            weights[pos[0], 0] = 1.0
+        if weights.shape[1] != 1 or not np.isfinite(weights).all():
+            raise ValueError(
+                "Test one finite contrast at a time; call `test` once per contrast."
+            )
+        res = _edge_rs.nebula_wald(
+            np.ascontiguousarray(self.coefficients.to_numpy()),
+            self.covariance,
+            weights[:, 0].tolist(),
+        )
+        out = pd.DataFrame(res, index=self.coefficients.index)
+        return pd.concat([out, self.genes], axis=1)
 
 
 ###########
@@ -78,69 +166,60 @@ def _counts(adata: AnnData, layer: str | None) -> tuple[sparse.csr_matrix, pd.In
 
 
 @beartype(conf=CONF)
-def _formula_terms(formula: str) -> list[str]:
-    """The main effects of an additive formula, ``"~ a + b"``.
+def _formula(design: str) -> SimpleFormula:
+    """A one-sided Formulaic formula.
 
     Raises:
-        ValueError: On anything but ``~`` and ``+``-separated column names.
+        ValueError: On a formula with a left-hand side or several parts.
     """
-    lhs, sep, rhs = formula.partition("~")
-    if not sep or lhs.strip():
-        raise ValueError(f"The design must be a one-sided formula, got {formula!r}.")
-    terms = [t.strip() for t in rhs.split("+")]
-    terms = [t for t in terms if t != "1"]
-    bad = [t for t in terms if not re.fullmatch(r"[A-Za-z_.][A-Za-z0-9_.]*", t)]
-    if bad or not terms:
-        raise ValueError(
-            f"Only additive main effects of obs columns are supported, got {formula!r}."
+    formula = Formula(design)
+    if not isinstance(formula, SimpleFormula):
+        raise ValueError(f"The design must be a one-sided formula, got {design!r}.")
+    return formula
+
+
+@beartype(conf=CONF)
+def _model_matrix(
+    obs: pd.DataFrame, formula: SimpleFormula
+) -> tuple[np.ndarray, list[str]]:
+    """The Formulaic design over complete cells, and its column names.
+
+    Unused categories are dropped first, so a level that lost all its cells to
+    the missing-value filter does not leave an all-zero column.
+
+    Raises:
+        ValueError: If a transform yields a non-finite value.
+    """
+    obs = obs.apply(
+        lambda s: (
+            s.cat.remove_unused_categories()
+            if isinstance(s.dtype, pd.CategoricalDtype)
+            else s
         )
-    return terms
+    )
+    mm = model_matrix(formula, obs, na_action="raise")
+    names = [str(c) for c in mm.columns]
+    mm = np.ascontiguousarray(mm.to_numpy(dtype=np.float64))
+    if not np.isfinite(mm).all():
+        bad = [
+            n
+            for n, ok in zip(names, np.isfinite(mm).all(axis=0), strict=True)
+            if not ok
+        ]
+        raise ValueError(f"The design columns {bad} hold non-finite values.")
+    return mm, names
 
 
 @beartype(conf=CONF)
-def _factor_codes(values: pd.Series) -> tuple[np.ndarray, list[str]]:
-    """0-based factor codes and level names.
-
-    A categorical keeps its level order, minus unused levels. Anything else is
-    sorted; booleans are named ``FALSE`` / ``TRUE``, as in R.
-    """
-    if isinstance(values.dtype, pd.CategoricalDtype):
-        values = values.cat.remove_unused_categories()
-        levels = [str(c) for c in values.cat.categories]
-        return values.cat.codes.to_numpy(dtype=np.int64), levels
-    uniq, codes = np.unique(values.to_numpy(), return_inverse=True)
-    if pd.api.types.is_bool_dtype(values):
-        return codes, [str(v).upper() for v in uniq]
-    return codes, [str(v) for v in uniq]
-
-
-@beartype(conf=CONF)
-def _model_matrix(obs: pd.DataFrame, formula: str) -> tuple[np.ndarray, list[str]]:
-    """The design for additive main effects with an intercept.
-
-    Numeric columns enter as they are; any other column is treatment coded
-    against its first level, one ``<col><level>`` column per other level.
+def _check_rank(mm: np.ndarray, names: list[str]) -> None:
+    """Rejects a design that is not of full column rank.
 
     Raises:
         ValueError: If the columns are linearly dependent. nebula only warns
             and the fit then reports zero standard errors.
     """
-    cols = [np.ones(obs.shape[0])]
-    names = [INTERCEPT]
-    for term in _formula_terms(formula):
-        values = obs[term]
-        if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(
-            values
-        ):
-            cols.append(values.to_numpy(dtype=np.float64))
-            names.append(term)
-            continue
-        codes, levels = _factor_codes(values)
-        for k, level in enumerate(levels[1:], start=1):
-            cols.append((codes == k).astype(np.float64))
-            names.append(f"{term}{level}")
-    mm = np.ascontiguousarray(np.column_stack(cols))
     if np.linalg.matrix_rank(mm) < mm.shape[1]:
+        names = names or [str(j) for j in range(mm.shape[1])]
         # Name each column that adds nothing to the ones before it.
         dependent = [
             names[j]
@@ -151,7 +230,41 @@ def _model_matrix(obs: pd.DataFrame, formula: str) -> tuple[np.ndarray, list[str
             f"The design is not of full rank: {dependent} are constant or "
             f"linear combinations of the columns before them in {names}."
         )
-    return mm, names
+
+
+@beartype(conf=CONF)
+def _obs_mask(
+    mask_obs: str | np.ndarray | pd.Series | None, obs: pd.DataFrame
+) -> np.ndarray:
+    """The cells to fit as a boolean array over obs, all when `None`.
+
+    Raises:
+        ValueError: On an unknown column, a non-boolean or incomplete mask, or
+            one of the wrong length.
+    """
+    match mask_obs:
+        case None:
+            return np.ones(obs.shape[0], dtype=bool)
+        case str():
+            if mask_obs not in obs.columns:
+                raise ValueError(f"obs has no column {mask_obs!r} for `mask_obs`.")
+            mask = obs[mask_obs]
+        case pd.Series():
+            # Aligned by label; an unmatched cell is NaN and rejected below.
+            mask = mask_obs.reindex(obs.index)
+        case _:
+            mask = pd.Series(mask_obs.ravel()) if mask_obs.ndim == 1 else None
+    if (
+        mask is None
+        or len(mask) != obs.shape[0]
+        or not pd.api.types.is_bool_dtype(mask)
+        or mask.isna().any()
+    ):
+        raise ValueError(
+            f"`mask_obs` needs {obs.shape[0]} booleans, one per obs; a Series is "
+            "matched to obs_names by its index."
+        )
+    return mask.to_numpy(dtype=bool)
 
 
 @beartype(conf=CONF)
@@ -187,12 +300,11 @@ def _gene_indices(
 def nebula(
     adata: AnnData,
     subject_key: str,
-    design: str,
+    design: str | np.ndarray | pd.DataFrame,
     *,
-    coef: int | str | None = None,
-    contrast: np.ndarray | Sequence[float] | None = None,
     layer: str | None = "counts",
     genes: Sequence[str] | np.ndarray | pd.Index | None = None,
+    mask_obs: str | np.ndarray | pd.Series | None = None,
     offset: np.ndarray | pd.Series | Sequence[float] | None = None,
     method: Literal["ln", "hl"] = "ln",
     cpc: float = 0.005,
@@ -201,7 +313,7 @@ def nebula(
     shrink_dispersion: bool = True,
     gene_block_size: int = 1000,
     device: Literal["cpu", "gpu"] = "cpu",
-) -> pd.DataFrame:
+) -> NebulaFit:
     """NEBULA's negative binomial gamma mixed model, per gene.
 
     The variance splits into a subject-level random effect and a cell-level
@@ -212,15 +324,21 @@ def nebula(
     Args:
         adata: Annotated data matrix with raw counts.
         subject_key: obs column with the subject (donor), the random effect.
-        design: Additive formula over obs, e.g. ``"~ condition + age"``. Numeric
-            columns enter as they are; anything else is treatment coded against
-            its first level (category order, else sorted).
-        coef: The coefficient the Wald test reports, a 0-based design column
-            or its name, e.g. ``"conditiontreated"``. `None` takes the last.
-        contrast: One weight per design column. Exclusive with `coef`.
+        design: A Formulaic formula over obs, e.g.
+            ``"~ condition * age"``, or a precomputed design with one row per
+            obs. A DataFrame is matched to `obs_names` by its index and its
+            columns name the coefficients; an array goes by position and its
+            coefficients by number. Formulaic treatment codes against the
+            first level (category order, else sorted) and names the columns
+            ``condition[T.treated]``.
         layer: Where the counts are. ``None`` reads ``X``, ``"raw"`` reads
             ``adata.raw.X`` unless a layer of that name exists.
         genes: Gene names or a boolean mask over var. `None` fits every gene.
+        mask_obs: Fit only these cells, e.g. one cell type, without
+            subsetting the AnnData. A boolean array over obs, a boolean Series
+            matched to `obs_names` by its index, or the name of a boolean obs
+            column. `None` fits every cell. The default offset is still each
+            cell's library size over every gene.
         offset: Strictly positive scaling per cell, one per obs. A Series is
             matched to `obs_names` by its index, anything else by position.
             `None` uses the library size over every gene of the layer.
@@ -240,25 +358,22 @@ def nebula(
             `edge_rs.gpu_available()` first.
 
     Returns:
-        One row per gene that passed the expression filter, indexed by gene
-        name in input order: ``log_fc`` (natural log), ``se``, ``z``,
-        ``p_value``, ``fdr``, ``subject_overdispersion`` (sigma^2),
-        ``cell_overdispersion`` (phi^-1), ``cell_overdispersion_shrunk`` when
-        shrinking, ``convergence`` (at or below -20 is a likely failure) and
-        ``sigma_at_bound``.
+        The `NebulaFit` over the genes that passed the expression filter, in
+        input order. Its `test` runs the Wald test.
 
     Raises:
         ValueError: On a missing layer or column, non-integral counts, a
-            design not of full rank, both `coef` and `contrast`, a bad offset,
-            or no gene passing the filter.
+            two-sided formula, a design of the wrong shape or not of full
+            rank, a bad offset, or no gene passing the filter.
         RuntimeError: With ``device="gpu"`` and no usable GPU.
 
     References:
         He et al., Communications Biology 4, 629, 2021.
 
     Examples:
-        >>> res = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs)
-        >>> res.sort_values("p_value").head()
+        >>> fit = edge_rs.nebula(adata, "donor", "~ condition + age", genes=hvgs)
+        >>> fit.test(coef="condition[T.treated]").sort_values("p_value").head()
+        >>> fit.test(coef="age")
     """
     if device == "gpu" and not _edge_rs.gpu_available():
         raise RuntimeError(
@@ -266,7 +381,22 @@ def nebula(
             "adapter (Metal, Vulkan or DX12). Use device='cpu'."
         )
     x, var_names = _counts(adata, layer)
-    terms = _formula_terms(design)
+    formula, full, names, terms = None, None, [], []
+    match design:
+        case str():
+            formula = _formula(design)
+            terms = sorted(formula.required_variables)
+        case pd.DataFrame():
+            # Aligned by label, as an offset Series is; unmatched cells are NaN.
+            names = [str(c) for c in design.columns]
+            full = design.reindex(adata.obs_names).to_numpy(dtype=np.float64)
+        case _:
+            full = np.asarray(design, dtype=np.float64)
+    if full is not None and (full.ndim != 2 or full.shape[0] != adata.n_obs):
+        raise ValueError(
+            f"A design matrix needs one row per obs ({adata.n_obs}), got shape "
+            f"{full.shape}."
+        )
     needed = list(dict.fromkeys([*terms, subject_key]))
     obs_all = adata.obs
     if not isinstance(obs_all, pd.DataFrame):
@@ -275,17 +405,22 @@ def nebula(
     if missing:
         raise ValueError(f"obs has no column(s) {missing}.")
 
+    keep = _obs_mask(mask_obs, obs_all)
     complete = obs_all[needed].notna().all(axis=1).to_numpy()
-    if not complete.all():
+    if full is not None:
+        # Not `&=`: under copy-on-write, `to_numpy` can hand back a read-only view.
+        complete = complete & np.isfinite(full).all(axis=1)
+    if not complete[keep].all():
         warnings.warn(
-            f"Dropping {int((~complete).sum())} cell(s) with a missing design or "
-            "subject value.",
+            f"Dropping {int((~complete[keep]).sum())} cell(s) with a missing "
+            "design or subject value.",
             stacklevel=2,
         )
-    cells = np.flatnonzero(complete)
+    cells = np.flatnonzero(complete & keep)
     if cells.size == 0:
         raise ValueError(
-            "No cells left after dropping missing design or subject values."
+            "No cells left after `mask_obs` and dropping missing design or "
+            "subject values."
         )
 
     subject_codes, subjects = pd.factorize(obs_all[subject_key].iloc[cells])
@@ -298,17 +433,11 @@ def nebula(
     # Cells grouped by subject, the order the Rust side reads the subjects in.
     order = np.argsort(subject_codes, kind="stable")
     cells = cells[order]
-    obs = obs_all.iloc[cells]
-    mm, names = _model_matrix(obs, design)
-
-    if coef is not None and contrast is not None:
-        raise ValueError("Supply either `coef` or `contrast`, not both.")
-    weights = None
-    if contrast is not None:
-        weights = np.asarray(contrast, dtype=np.float64)
-        if weights.shape != (mm.shape[1],) or not np.isfinite(weights).all():
-            raise ValueError(f"The contrast needs {mm.shape[1]} finite weights.")
-    pos = coef_positions(mm.shape[1] - 1 if coef is None else coef, names, mm.shape[1])
+    if formula is not None:
+        mm, names = _model_matrix(obs_all.iloc[cells][terms], formula)
+    else:
+        mm = np.ascontiguousarray(full[cells])
+    _check_rank(mm, names)
 
     off = None
     if offset is not None:
@@ -333,8 +462,6 @@ def nebula(
         _gene_indices(genes, var_names),
         mm,
         offset=off,
-        coef=pos[0],
-        contrast=None if weights is None else weights.tolist(),
         method=method,
         cpc=cpc,
         mincp=mincp,
@@ -343,19 +470,14 @@ def nebula(
         gene_block_size=gene_block_size,
         device=device,
     )
-    cols = [
-        "log_fc",
-        "se",
-        "z",
-        "p_value",
-        "fdr",
-        "subject_overdispersion",
-        "cell_overdispersion",
-        "cell_overdispersion_shrunk",
-        "convergence",
-        "sigma_at_bound",
-    ]
-    return pd.DataFrame(
-        {c: res[c] for c in cols if res[c] is not None},
-        index=var_names[res["gene_idx"]],
+    index = var_names[res["gene_idx"]]
+    return NebulaFit(
+        coef_names=names,
+        coefficients=pd.DataFrame(
+            res["coefficients"], index=index, columns=names or None
+        ),
+        covariance=res["covariance"],
+        genes=pd.DataFrame(
+            {c: res[c] for c in GENE_COLUMNS if res[c] is not None}, index=index
+        ),
     )
