@@ -69,12 +69,16 @@ genes = mono.var_names[order][detected[order] >= 0.05][:1000]
 pd.crosstab(mono.obs["ind"], mono.obs["stim"])
 
 # %% [markdown]
-# `stim` is a categorical, treatment coded against its first level (`ctrl`), so
-# the coefficient is called `stimstim`. The donor goes in as the subject key,
-# not in the formula.
+# The formula goes through Formulaic. `stim` is a categorical, treatment coded
+# against its first level (`ctrl`), so the coefficient is called
+# `stim[T.stim]`. The donor goes in as the subject key, not in the formula.
+#
+# `nebula()` returns the fit; `test()` runs the Wald test on it. The fit doesn't
+# care what you test, so further coefficients or contrasts cost nothing extra.
 
 # %%
-res = edge_rs.nebula(mono, "ind", "~ stim", coef="stimstim", genes=genes)
+fit = edge_rs.nebula(mono, "ind", "~ stim", genes=genes)
+res = fit.test(coef="stim[T.stim]")
 
 res.sort_values("z", key=np.abs, ascending=False).head(10)
 
@@ -110,9 +114,8 @@ pl.DataFrame(
 
 # %%
 if edge_rs.gpu_available():
-    res_gpu = edge_rs.nebula(
-        mono, "ind", "~ stim", coef="stimstim", genes=genes, device="gpu"
-    )
+    fit_gpu = edge_rs.nebula(mono, "ind", "~ stim", genes=genes, device="gpu")
+    res_gpu = fit_gpu.test(coef="stim[T.stim]")
     diff = (res_gpu["log_fc"] - res.loc[res_gpu.index, "log_fc"]).abs()
     print(f"max |diff log_fc|: {diff.max():.2g}")
 else:

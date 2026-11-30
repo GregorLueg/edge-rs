@@ -11,8 +11,12 @@ nebula 1.5.9 on the crate's committed fixtures.
 **Features**
 
 - `nebula(adata, subject_key, design)`: NEBULA's negative binomial gamma mixed
-  model straight on an `AnnData`, behind the new `anndata` extra. Takes an
-  additive formula over `obs` and returns a pandas frame indexed by gene.
+  model straight on an `AnnData`, behind the new `anndata` extra. Takes a
+  Formulaic formula over `obs` or a design matrix, and `mask_obs` to fit a
+  subset of cells.
+- `nebula()` returns a `NebulaFit`; `fit.test(coef=..., contrast=...)` runs the
+  Wald test, as often as you like off one fit, and returns a pandas frame
+  indexed by gene.
 - Cells need not be sorted by subject.
 - `nebula(..., device="gpu")` runs stage two on the wgpu device in `float32`,
   so results differ slightly from the CPU path. `gpu_available()` reports

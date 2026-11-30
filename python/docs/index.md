@@ -73,18 +73,32 @@ models that with a subject-level random effect, and `edge_rs.nebula` runs it
 straight on an `AnnData`:
 
 ```python
-res = edge_rs.nebula(adata, "donor", "~ condition + age", genes=hvgs)
-res.sort_values("p_value").head()
+fit = edge_rs.nebula(adata, "donor", "~ condition + age", genes=hvgs)
+fit.test(coef="condition[T.treated]").sort_values("p_value").head()
 ```
 
 Cells x genes, as scanpy keeps them. Counts come from `layers["counts"]` by
 default (`layer=None` for `X`, `"raw"` for `adata.raw.X`) and have to be raw
-integers. Cells need not be sorted by donor. The design is an additive formula
-over `obs`: numeric columns go in as they are, anything else is treatment coded
-against its first level, so `coef="conditiontreated"` picks the effect. Offsets
-default to the library sizes.
+integers. Cells need not be sorted by donor. Offsets default to the library
+sizes. Only want the B cells? `mask_obs=adata.obs["cell_type"] == "B"` fits
+those without subsetting the `AnnData`.
 
-Yes, this one returns pandas, indexed by gene: it's what the scverse crowd
+The design is a [Formulaic](https://matthewwardrop.github.io/formulaic) formula
+over `obs`, so interactions, transforms and other contrast codings all work.
+Formulaic names the columns its own way: `condition[T.treated]`, not R's
+`conditiontreated`. Already have a design matrix? Pass a DataFrame indexed by
+`obs_names`, or an array in `obs` order.
+
+`nebula()` returns a `NebulaFit`: the coefficients, their covariance per gene
+and the overdispersions. The fit doesn't care what you test, so test as many
+coefficients or contrasts as you like off one fit:
+
+```python
+fit.test(coef="age")
+fit.test(contrast="condition[T.drug_b] - condition[T.drug_a]")
+```
+
+Yes, `test()` returns pandas, indexed by gene: it's what the scverse crowd
 expects. Columns are `log_fc` (natural log, as NEBULA reports it), `se`, `z`,
 `p_value`, `fdr`, both overdispersions and the convergence flags.
 
@@ -99,13 +113,13 @@ core.
 
 ```python
 if edge_rs.gpu_available():
-    res = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs, device="gpu")
+    fit = edge_rs.nebula(adata, "donor", "~ condition", genes=hvgs, device="gpu")
 ```
 
 `device="gpu"` moves NEBULA's stage two, the penalised fits behind the variance
 components, onto the device. wgpu has no `float64`, so those fits run in
 `float32` and the results land close to the CPU's, not on them. Designs up to
-eight columns. A formula of categoricals only, `"~ condition"` say, runs on the
+eight columns. A design of categoricals only, `"~ condition"` say, runs on the
 CPU regardless: cells share design rows within each donor, the zero counts sum
 from tables, and that beats the device. Under the default NEBULA-LN most genes
 never reach stage two either, so `method="hl"` with a continuous covariate is
