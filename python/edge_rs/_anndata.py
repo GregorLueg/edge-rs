@@ -104,6 +104,7 @@ class NebulaFit:
             contrast = make_contrasts([contrast], self.coef_names)
         pos, weights = tested(self.coef_names, n_coef, coef, contrast)
         if weights is None:
+            assert pos is not None
             weights = np.zeros((n_coef, 1))
             weights[pos[0], 0] = 1.0
         if weights.shape[1] != 1 or not np.isfinite(weights).all():
@@ -172,7 +173,8 @@ def _formula(design: str) -> SimpleFormula:
     Raises:
         ValueError: On a formula with a left-hand side or several parts.
     """
-    formula = Formula(design)
+    # FormulaMeta dispatches to a concrete subclass; ty only sees the ABC.
+    formula = Formula(design)  # ty: ignore[abstract-class-instantiation]
     if not isinstance(formula, SimpleFormula):
         raise ValueError(f"The design must be a one-sided formula, got {design!r}.")
     return formula
@@ -436,6 +438,7 @@ def nebula(
     if formula is not None:
         mm, names = _model_matrix(obs_all.iloc[cells][terms], formula)
     else:
+        assert full is not None
         mm = np.ascontiguousarray(full[cells])
     _check_rank(mm, names)
 
