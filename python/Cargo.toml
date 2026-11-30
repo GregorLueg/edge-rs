@@ -6,7 +6,7 @@
 [package]
 name = "edge-rs-py"
 description = "Python bindings for edge-rs"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["Gregor Lueg <gregorlueg@me.com>"]
 license = "MIT"
@@ -16,7 +16,16 @@ publish = false
 name = "_edge_rs"
 crate-type = ["cdylib"]
 
+[features]
+## On by default. The backend is wgpu, not CUDA, so there is no driver runtime
+## to ship and the published wheel carries the GPU path. Build with
+## `--no-default-features` for a CPU-only wheel.
+default = ["gpu"]
+## Bind the CubeCL/wgpu NEBULA path behind `device="gpu"`.
+gpu = ["edge-rs/gpu", "dep:cubecl"]
+
 [dependencies]
+cubecl = { version = "0.11.0", features = ["wgpu"], optional = true }
 edge-rs = { path = ".." }
 numpy = "0.29"
 pyo3 = { version = "0.29", features = ["extension-module", "abi3-py311"] }
