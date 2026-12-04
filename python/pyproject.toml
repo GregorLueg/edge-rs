@@ -29,8 +29,8 @@ anndata = [
 ]
 
 [project.urls]
-Repository = "https://github.com/GregorLueg/edge-rs"
-Documentation = "https://gregorlueg.github.io/edge-rs/"
+Repository = "https://github.com/bixverse/edge-rs"
+Documentation = "https://bixverse.github.io/edge-rs/"
 
 [dependency-groups]
 dev = [

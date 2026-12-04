@@ -1,11 +1,11 @@
 [![PyPI](https://img.shields.io/pypi/v/edge-rs.svg)](https://pypi.org/project/edge-rs/)
-[![Docs](https://img.shields.io/badge/docs-latest-blue.svg)](https://gregorlueg.github.io/edge-rs/)
-[![CI](https://github.com/GregorLueg/edge-rs/actions/workflows/python-test.yml/badge.svg)](https://github.com/GregorLueg/edge-rs/actions/workflows/python-test.yml)
+[![Docs](https://img.shields.io/badge/docs-latest-blue.svg)](https://bixverse.github.io/edge-rs/)
+[![CI](https://github.com/bixverse/edge-rs/actions/workflows/python-test.yml/badge.svg)](https://github.com/bixverse/edge-rs/actions/workflows/python-test.yml)
 
 # edge-rs
 
 edgeR's quasi-likelihood pipeline, limma-voom and NEBULA for Python, with the
-numerics in the [`edge-rs`](https://github.com/GregorLueg/edge-rs) Rust crate.
+numerics in the [`edge-rs`](https://github.com/bixverse/edge-rs) Rust crate.
 No R, no rpy2, and every function named after the R function it reproduces.
 
 Two ways in, each speaking the dialect of its crowd:
@@ -14,7 +14,7 @@ Two ways in, each speaking the dialect of its crowd:
 - **Single cell**: an `AnnData` in, a pandas frame out. NEBULA runs straight on
   the counts layer, optionally on the GPU.
 
-Docs, API reference and vignettes: <https://gregorlueg.github.io/edge-rs/>
+Docs, API reference and vignettes: <https://bixverse.github.io/edge-rs/>
 
 ## Install
 
