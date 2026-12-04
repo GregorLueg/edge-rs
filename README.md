@@ -1,4 +1,4 @@
-[![CI](https://github.com/GregorLueg/edge-rs/actions/workflows/test.yml/badge.svg)](https://github.com/GregorLueg/edge-rs/actions/workflows/test.yml)
+[![CI](https://github.com/bixverse/edge-rs/actions/workflows/test.yml/badge.svg)](https://github.com/bixverse/edge-rs/actions/workflows/test.yml)
 [![Crates.io Version](https://img.shields.io/crates/v/edge-rs.svg)](https://crates.io/crates/edge-rs)
 [![docs.rs](https://img.shields.io/docsrs/edge-rs)](https://docs.rs/edge-rs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -76,7 +76,7 @@ time, so memory on top of the counts stays at one block. The wheels carry the
 GPU path below; `edge_rs.gpu_available()` says whether the machine has an
 adapter. The exact test and the plain NB GLM are not exposed yet.
 
-Docs, API reference and vignettes: <https://gregorlueg.github.io/edge-rs/>.
+Docs, API reference and vignettes: <https://bixverse.github.io/edge-rs/>.
 Changes: [python/CHANGELOG.md](python/CHANGELOG.md).
 
 ## Quick start
@@ -167,7 +167,7 @@ components, where every evaluation is a penalised fit over every cell. The
 Same inputs, same `NebulaFit` out as `nebula_sparse`.
 
 ```toml
-edge-rs = { version = "0.4", features = ["gpu"] }
+edge-rs = { version = "0.5", features = ["gpu"] }
 cubecl = { version = "0.11", features = ["wgpu"] }
 cubecl-utils-rs = "0.2"
 ```
@@ -328,3 +328,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+<p align="center">
+  <a href="https://github.com/bixverse">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bixverse/.github/main/profile/assets/bixverse-dark.png">
+      <img alt="Part of bixverse" src="https://raw.githubusercontent.com/bixverse/.github/main/profile/assets/bixverse-light.png" width="240">
+    </picture>
+  </a>
+</p>

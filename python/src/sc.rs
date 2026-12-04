@@ -242,7 +242,7 @@ fn gene_block<T: EdgeFloat, I: Copy + TryInto<usize>>(
             *at += 1;
         }
     }
-    let indptr = counts.iter().map(|&c| c as u32).collect();
+    let indptr = counts.iter().map(|&c| c as u64).collect();
     CompressedSparse::from_parts(
         data,
         indices,

@@ -39,7 +39,7 @@ jobs:
   # Version check, tag, GitHub release and the wheel matrix. Leaves the built
   # wheels as `dist-*` artefacts.
   build:
-    uses: GregorLueg/personal-actions/.github/workflows/python-maturin-release.yml@v1
+    uses: bixverse/actions/.github/workflows/python-maturin-release.yml@v1
     with:
       # Only decides whether the version is checked against the index before
       # anything is built. Whether an upload happens is the `publish` job's `if:`.
@@ -55,7 +55,7 @@ jobs:
   # token's `job_workflow_ref`, which for a reusable workflow points at the other
   # repository (pypi/warehouse#11096).
   #
-  # Trusted publisher on PyPI: owner GregorLueg, repo edge-rs, workflow
+  # Trusted publisher on PyPI: owner bixverse, repo edge-rs, workflow
   # python-release.yml, environment pypi.
   publish:
     name: Publish to PyPI

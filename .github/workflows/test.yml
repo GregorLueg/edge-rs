@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   test:
-    uses: GregorLueg/personal-actions/.github/workflows/rust-test.yml@v1
+    uses: bixverse/actions/.github/workflows/rust-test.yml@v1
     with:
       # `gpu` here is compile coverage plus the host-side unit tests. The tests
       # that need an adapter sit behind `gpu-tests`, so the CPU lanes, which

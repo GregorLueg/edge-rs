@@ -1,11 +1,11 @@
 [package]
 name = "edge-rs"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 authors = ["Gregor Lueg <gregorlueg@me.com>"]
 license = "MIT"
 description = "Negative binomial differential expression for bulk and single-cell RNA-seq: the edgeR numerical stack and NEBULA mixed models."
-repository = "https://github.com/GregorLueg/edge-rs"
+repository = "https://github.com/bixverse/edge-rs"
 keywords = ["bioinformatics", "rna-seq", "statistics", "single-cell", "glm"]
 categories = ["science", "mathematics"]
 # The Python bindings build against this crate by path and are never published

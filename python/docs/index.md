@@ -1,7 +1,7 @@
 # edge-rs
 
 edgeR's quasi-likelihood pipeline, limma-voom and NEBULA for Python, with the
-numerics in the [`edge-rs`](https://github.com/GregorLueg/edge-rs) Rust crate.
+numerics in the [`edge-rs`](https://github.com/bixverse/edge-rs) Rust crate.
 No R, no rpy2, and every function named after the R function it reproduces.
 
 Two ways in, each speaking the dialect of its crowd:

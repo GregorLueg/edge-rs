@@ -12,5 +12,5 @@ permissions:
 
 jobs:
   release:
-    uses: GregorLueg/personal-actions/.github/workflows/rust-release.yml@v1
+    uses: bixverse/actions/.github/workflows/rust-release.yml@v1
     secrets: inherit

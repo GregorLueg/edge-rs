@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.0
+
+### Breaking changes
+
+* `CompressedSparse::indptr` and `from_parts` take `Vec<u64>`, so matrices
+  with more than `u32::MAX` stored values fit. `indices` stay `u32`. Results
+  are identical at the same seed.
+
 ## v0.4.0
 
 ### Features

@@ -1,8 +1,8 @@
 site_name: edge-rs
 site_description: edgeR, limma-voom and NEBULA differential expression for Python, with the numerics in Rust.
-site_url: https://gregorlueg.github.io/edge-rs/
-repo_url: https://github.com/GregorLueg/edge-rs
-repo_name: GregorLueg/edge-rs
+site_url: https://bixverse.github.io/edge-rs/
+repo_url: https://github.com/bixverse/edge-rs
+repo_name: bixverse/edge-rs
 edit_uri: edit/main/python/docs/
 copyright: MIT licensed
 
