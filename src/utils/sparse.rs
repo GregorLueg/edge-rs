@@ -2,7 +2,8 @@
 //!
 //! Modelled on `CompressedSparseData` in `manifolds-rs` and
 //! `CompressedSparseData2` in `bixverse-rs`, with `u32` indices as in the
-//! latter, which halves the bandwidth of every scan.
+//! latter, which halves the bandwidth of every scan. `indptr` is `u64`, so the
+//! stored values may exceed `u32::MAX`.
 //!
 //! * [`CompressedSparse::transpose`] flips the format label and swaps the
 //!   shape. No data moves.
