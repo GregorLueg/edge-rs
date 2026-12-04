@@ -3,6 +3,16 @@
 Versions here track the Python package, not the `edge-rs` crate. Each release
 says which crate version it builds against.
 
+## 0.2.1
+
+Builds against the `edge-rs` crate at 0.5.0.
+
+**Fixes**
+
+- `nebula()` handles count matrices with more than 2^32 stored values instead
+  of overflowing the row offsets. No API change; results are identical at the
+  same seed.
+
 ## 0.2.0
 
 Builds against the `edge-rs` crate at 0.4.0. NEBULA parity is tested against
