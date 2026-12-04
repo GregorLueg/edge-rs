@@ -738,7 +738,7 @@ fn fixture(tag: &str, design_file: bool) -> Fixture {
 
     let mut data = Vec::new();
     let mut indices = Vec::new();
-    let mut indptr = vec![0u32];
+    let mut indptr = vec![0u64];
     for row in dense.chunks_exact(n_cells) {
         for (c, &v) in row.iter().enumerate() {
             if v > 0.0 {
@@ -746,7 +746,7 @@ fn fixture(tag: &str, design_file: bool) -> Fixture {
                 indices.push(c as u32);
             }
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
     let counts =
         CompressedSparse::from_parts(data, indices, indptr, SparseFormat::Csr, (n_genes, n_cells))

@@ -61,7 +61,7 @@ pub struct CompressedSparse<T> {
     /// Index along the non-compressed axis for each value in `data`.
     pub indices: Vec<u32>,
     /// Offsets into `data`/`indices`, one per compressed slice plus a trailing total.
-    pub indptr: Vec<u32>,
+    pub indptr: Vec<u64>,
     /// Whether `indptr` walks rows or columns.
     pub format: SparseFormat,
     /// Logical shape as `(n_rows, n_cols)`, independent of `format`.
@@ -85,7 +85,7 @@ impl<T: Copy> CompressedSparse<T> {
     pub fn from_parts(
         data: Vec<T>,
         indices: Vec<u32>,
-        indptr: Vec<u32>,
+        indptr: Vec<u64>,
         format: SparseFormat,
         shape: (usize, usize),
     ) -> Result<Self, EdgeErrors> {
@@ -272,7 +272,7 @@ impl<T: Copy> CompressedSparse<T> {
         let nnz = self.nnz();
 
         // Counting sort: how many entries land in each new compressed slice.
-        let mut counts = vec![0u32; outer_new + 1];
+        let mut counts = vec![0u64; outer_new + 1];
         for &idx in &self.indices {
             counts[idx as usize + 1] += 1;
         }
@@ -348,7 +348,7 @@ impl<T: Copy> CompressedSparse<T> {
         let mut data = Vec::new();
         let mut indices = Vec::new();
         let mut indptr = Vec::with_capacity(outer_len + 1);
-        indptr.push(0u32);
+        indptr.push(0u64);
 
         for o in 0..outer_len {
             for i in 0..inner_len {
@@ -362,7 +362,7 @@ impl<T: Copy> CompressedSparse<T> {
                     indices.push(i as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
 
         Self::from_parts(data, indices, indptr, format, (n_rows, n_cols))

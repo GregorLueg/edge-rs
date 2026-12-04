@@ -187,7 +187,7 @@ fn make_problem(
     let mut data = Vec::new();
     let mut indices = Vec::new();
     let mut indptr = Vec::with_capacity(n_genes + 1);
-    indptr.push(0u32);
+    indptr.push(0u64);
 
     let mut beta = vec![0.0; n_coef];
     for _ in 0..n_genes {
@@ -211,7 +211,7 @@ fn make_problem(
                 indices.push(c as u32);
             }
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
 
     let counts =

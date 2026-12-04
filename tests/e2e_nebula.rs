@@ -1039,7 +1039,7 @@ fn test_gpu_nebula_matches_the_r_package() {
         }
         let mut data = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for g in 0..l.n_genes {
             for (c, &v) in l.counts[g * l.n_cells..(g + 1) * l.n_cells]
                 .iter()
@@ -1050,7 +1050,7 @@ fn test_gpu_nebula_matches_the_r_package() {
                     indices.push(c as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
         let sparse = CompressedSparse::from_parts(
             data,

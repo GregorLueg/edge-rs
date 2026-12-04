@@ -2187,7 +2187,7 @@ fn build_csr<T: EdgeFloat>(
     let mut data = Vec::new();
     let mut indices = Vec::new();
     let mut indptr = Vec::with_capacity(n_genes + 1);
-    indptr.push(0u32);
+    indptr.push(0u64);
 
     for gene in 0..n_genes {
         for (cell, value) in counts[gene * n_cells..(gene + 1) * n_cells]
@@ -2205,7 +2205,7 @@ fn build_csr<T: EdgeFloat>(
                 indices.push(cell as u32);
             }
         }
-        indptr.push(data.len() as u32);
+        indptr.push(data.len() as u64);
     }
 
     CompressedSparse::from_parts(data, indices, indptr, SparseFormat::Csr, (n_genes, n_cells))
@@ -3100,7 +3100,7 @@ mod tests {
         // still caught.
         let mut data = Vec::new();
         let mut indices = Vec::new();
-        let mut indptr = vec![0u32];
+        let mut indptr = vec![0u64];
         for gene in 0..8 {
             for (cell, value) in counts[gene * 150..(gene + 1) * 150].iter().enumerate() {
                 if *value > 0.0 {
@@ -3108,7 +3108,7 @@ mod tests {
                     indices.push(cell as u32);
                 }
             }
-            indptr.push(data.len() as u32);
+            indptr.push(data.len() as u64);
         }
         let sparse =
             CompressedSparse::from_parts(data, indices, indptr, SparseFormat::Csr, (8, 150))
