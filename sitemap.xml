@@ -2,38 +2,38 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://bixverse.github.io/edge-rs/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/edge-rs/api/core/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/edge-rs/api/edger/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/edge-rs/api/limma/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/edge-rs/api/pipelines/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/edge-rs/api/single_cell/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/edge-rs/vignettes/bulk_dge/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/edge-rs/vignettes/pseudobulk/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <lastmod>2026-12-05</lastmod>
     </url>
 </urlset>
